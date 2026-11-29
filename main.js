@@ -51,7 +51,6 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
-    icon: path.join(__dirname, 'omnidesk.ico'),
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false
@@ -120,13 +119,20 @@ const providers = {
   },
   slack: {
     clientId: 'SLACK_CLIENT_ID', clientSecret: 'SLACK_CLIENT_SECRET',
-    // Use Slack's OpenID Connect sign-in flow for profile authentication.
-    // Its token endpoint supports PKCE, so this desktop client needs no secret.
-    authorize: 'https://slack.com/openid/connect/authorize', token: 'https://slack.com/api/openid.connect.token',
-    scopes: ['openid', 'profile', 'email'],
-    profile: async token => {
-      const response = await apiJson('https://slack.com/api/openid.connect.userInfo', token);
-      return { id: response.sub, email: response.email, name: response.name, avatar: response.picture, workspace: response['https://slack.com/team_name'] };
+    authorize: 'https://slack.com/oauth/v2/authorize', token: 'https://slack.com/api/oauth.v2.access',
+    scopes: ['users:read', 'users:read.email'],
+    profile: async (token, tokenSet) => {
+      const userId = tokenSet?.authed_user?.id;
+      if (!userId) throw new Error('Slack did not return an authenticated user ID.');
+      const response = await apiJson(`https://slack.com/api/users.info?user=${encodeURIComponent(userId)}`, token);
+      const user = response.user || {};
+      return {
+        id: user.id || userId,
+        email: user.profile?.email || '',
+        name: user.real_name || user.profile?.display_name || user.name || 'Slack User',
+        avatar: user.profile?.image_192 || user.profile?.image_72,
+        workspace: tokenSet?.team?.name
+      };
     }
   },
   linkedin: {
@@ -186,7 +192,13 @@ async function apiJson(url, token, options = {}) {
     headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
   });
   const body = await response.json();
-  if (!response.ok || body.ok === false) throw new Error(body.error_description || body.error || body.message || `Provider request failed (${response.status}).`);
+  if (!response.ok || body.ok === false) {
+    const errorMessage = body.error_description
+      || (typeof body.error === 'string' ? body.error : body.error?.message)
+      || body.message
+      || `Provider request failed (${response.status}).`;
+    throw new Error(errorMessage);
+  }
   return body;
 }
 
@@ -211,11 +223,10 @@ function makeAuthorizationUrl(provider, state, verifier, nonce, redirectUri) {
     url.searchParams.set('nonce', nonce);
   }
   if (provider === 'slack') {
-    // Slack's OpenID Connect authorization endpoint expects space-separated scopes.
-    url.searchParams.set('scope', config.scopes.join(' '));
+    // Slack OAuth v2 expects comma-separated user_scope for user tokens with PKCE.
+    url.searchParams.set('user_scope', config.scopes.join(','));
     url.searchParams.set('code_challenge', base64Url(crypto.createHash('sha256').update(verifier).digest()));
     url.searchParams.set('code_challenge_method', 'S256');
-    url.searchParams.set('nonce', nonce);
   }
   return url;
 }
@@ -260,8 +271,8 @@ async function exchangeCode(provider, code, verifier, redirectUri) {
     code,
     redirect_uri: redirectUri
   });
-  // Slack desktop sign-in uses PKCE as a public client; do not send the app secret.
-  if (provider !== 'slack' && getCredential(provider, 'clientSecret')) params.set('client_secret', getCredential(provider, 'clientSecret'));
+  // Send client_secret when configured (required for confidential Slack apps, optional for PKCE public clients).
+  if (getCredential(provider, 'clientSecret')) params.set('client_secret', getCredential(provider, 'clientSecret'));
   if (provider === 'gmail') {
     params.set('grant_type', 'authorization_code');
     params.set('code_verifier', verifier);
@@ -277,6 +288,9 @@ async function exchangeCode(provider, code, verifier, redirectUri) {
     body: params
   });
   const tokenSet = await response.json();
+  if (!tokenSet.access_token && tokenSet.authed_user?.access_token) {
+    tokenSet.access_token = tokenSet.authed_user.access_token;
+  }
   if (!response.ok || tokenSet.error || !tokenSet.access_token) {
     throw new Error(tokenSet.error_description || tokenSet.error || `Could not exchange authorization code (${response.status}).`);
   }
@@ -345,7 +359,11 @@ async function authorizeSlack(state, verifier, nonce) {
       if (error.code === 'EADDRINUSE') reject(new Error(`Slack callback port ${redirectUri.port} is already in use. Close the other OmniDesk instance and try again.`));
       else reject(error);
     });
-    server.listen(Number(redirectUri.port), redirectUri.hostname, resolve);
+    if (redirectUri.hostname === 'localhost') {
+      server.listen(Number(redirectUri.port), resolve);
+    } else {
+      server.listen(Number(redirectUri.port), redirectUri.hostname, resolve);
+    }
   });
   const authUrl = makeAuthorizationUrl('slack', state, verifier, nonce, SLACK_REDIRECT_URI);
   console.log(`[Slack OAuth] PKCE S256 challenge included: ${authUrl.searchParams.has('code_challenge') && authUrl.searchParams.get('code_challenge_method') === 'S256'}; redirect: ${SLACK_REDIRECT_URI}`);
@@ -369,6 +387,15 @@ async function authorizeSlack(state, verifier, nonce) {
         const params = new URLSearchParams(callbackUrl.searchParams);
         const bodyParams = new URLSearchParams(Buffer.concat(chunks).toString('utf8'));
         for (const [key, value] of bodyParams) params.set(key, value);
+        // The local callback listener can receive unrelated browser requests
+        // (for example a bare GET to the callback path). They are not OAuth
+        // responses and must not terminate an in-progress sign-in.
+        const hasOAuthResponse = params.has('state') || params.has('code') || params.has('error');
+        if (!hasOAuthResponse) {
+          console.warn(`[Slack OAuth] Ignored callback request without OAuth parameters: method=${request.method}; content-type=${request.headers['content-type'] || 'none'}`);
+          response.writeHead(204).end();
+          return;
+        }
         if (params.get('state') !== state) {
           console.warn(`[Slack OAuth] Callback state mismatch: method=${request.method}; content-type=${request.headers['content-type'] || 'none'}; state-in-query=${callbackUrl.searchParams.has('state')}; state-in-body=${bodyParams.has('state')}; state-matches=${params.has('state') && params.get('state') === state}`);
           response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Sign-in could not be verified. Return to OmniDesk and try again.');
@@ -414,19 +441,6 @@ async function connectAccount(provider) {
     const callback = await authorizeGoogle(state, verifier, nonce);
     const tokenSet = await exchangeCode(provider, callback.code, verifier, callback.redirectUri);
     tokenSet.expires_at = Date.now() + (tokenSet.expires_in || 3600) * 1000;
-    await verifyOidcToken(provider, tokenSet.id_token, nonce);
-    const account = await providers[provider].profile(tokenSet.access_token);
-    const accounts = readAccounts();
-    const localUserId = String(currentUser.id);
-    accounts[localUserId] = accounts[localUserId] || {};
-    accounts[localUserId][provider] = { tokenSet, account, connectedAt: new Date().toISOString(), syncedAt: new Date().toISOString() };
-    writeAccounts(accounts);
-    return { provider, account, connectedAt: accounts[localUserId][provider].connectedAt };
-  }
-
-  if (provider === 'slack') {
-    const callback = await authorizeSlack(state, verifier, nonce);
-    const tokenSet = await exchangeCode(provider, callback.code, verifier, callback.redirectUri);
     await verifyOidcToken(provider, tokenSet.id_token, nonce);
     const account = await providers[provider].profile(tokenSet.access_token);
     const accounts = readAccounts();
@@ -506,11 +520,10 @@ async function connectAccount(provider) {
     });
 
     const tokenSet = await exchangeCode(provider, callback, verifier, OAUTH_REDIRECT_URI);
-    // ClickUp's OAuth token response is an access token, not an OpenID Connect
-    // identity token. Verify LinkedIn's ID token, then retrieve ClickUp's user
-    // profile directly through its authenticated-user API.
+    // ClickUp and Slack OAuth v2 return access tokens rather than OIDC ID tokens.
+    // Verify LinkedIn's ID token, then retrieve the user profile from each API.
     if (provider === 'linkedin') await verifyOidcToken(provider, tokenSet.id_token, null);
-    const account = await providers[provider].profile(tokenSet.access_token);
+    const account = await providers[provider].profile(tokenSet.access_token, tokenSet);
     const accounts = readAccounts();
     const localUserId = String(currentUser.id);
     accounts[localUserId] = accounts[localUserId] || {};
@@ -561,7 +574,7 @@ async function refreshAccountIdentities() {
   for (const [provider, saved] of Object.entries(connected)) {
     try {
       const accessToken = await refreshProviderToken(provider, saved);
-      saved.account = await providers[provider].profile(accessToken);
+      saved.account = await providers[provider].profile(accessToken, saved.tokenSet);
       saved.profileError = null;
     } catch (error) {
       saved.profileError = error.message;
