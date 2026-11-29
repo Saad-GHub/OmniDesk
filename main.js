@@ -48,16 +48,23 @@ async function connectDB() {
 }
 
 function createWindow() {
+  const appIcon = path.join(__dirname, 'omnidesk.ico');
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
+    icon: appIcon,
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false
     }
   });
+  mainWindow.setIcon(appIcon);
   // Loads the login window first
   mainWindow.loadFile('login.html');
+}
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.devcubix.omnidesk');
 }
 
 app.whenReady().then(() => {
@@ -106,6 +113,29 @@ ipcMain.on('attempt-signup', async (event, credentials) => {
 });
 
 const OAUTH_REDIRECT_URI = process.env.OAUTH_REDIRECT_URI || 'https://localhost/omnidesk/oauth/callback';
+
+ipcMain.handle('change-password', async (_event, { currentPassword, newPassword }) => {
+  if (!currentUser) throw new Error('Please sign in first.');
+  if (!currentPassword || !newPassword) throw new Error('Both current and new passwords are required.');
+  const checkReq = new sql.Request();
+  checkReq.input('userId', sql.Int, currentUser.id);
+  checkReq.input('currentPass', sql.VarChar, currentPassword);
+  const found = await checkReq.query('SELECT UserID FROM Users WHERE UserID = @userId AND PasswordHash = @currentPass');
+  if (!found.recordset.length) throw new Error('Current password is incorrect.');
+  const updateReq = new sql.Request();
+  updateReq.input('userId', sql.Int, currentUser.id);
+  updateReq.input('newPass', sql.VarChar, newPassword);
+  await updateReq.query('UPDATE Users SET PasswordHash = @newPass WHERE UserID = @userId');
+  return { updated: true };
+});
+
+ipcMain.handle('logout-user', async () => {
+  currentUser = null;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.loadFile('login.html');
+  }
+  return { loggedOut: true };
+});
 const SLACK_REDIRECT_URI = process.env.SLACK_REDIRECT_URI || 'http://localhost:43821/omnidesk/oauth/callback';
 const providers = {
   gmail: {
@@ -455,6 +485,7 @@ async function connectAccount(provider) {
 
   const authWindow = new BrowserWindow({
     width: 540, height: 760, parent: mainWindow, modal: true, show: false,
+    icon: path.join(__dirname, 'omnidesk.ico'),
     autoHideMenuBar: true,
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true }
   });
@@ -608,6 +639,267 @@ ipcMain.handle('sync-gmail', async () => {
   saved.syncedAt = new Date().toISOString();
   writeAccounts(accounts);
   return { emails, unreadCount: emails.filter(email => email.unread).length, syncedAt: saved.syncedAt };
+});
+
+function getWorkspaceStatePath() {
+  if (!currentUser) throw new Error('Please sign in to OmniDesk first.');
+  return path.join(app.getPath('userData'), `workspace-state-${currentUser.id}.json`);
+}
+
+ipcMain.handle('get-workspace-state', async () => {
+  try {
+    const filePath = getWorkspaceStatePath();
+    if (!fs.existsSync(filePath)) return null;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle('save-workspace-state', async (_event, state) => {
+  const filePath = getWorkspaceStatePath();
+  fs.mkdirSync(app.getPath('userData'), { recursive: true });
+  const tempPath = `${filePath}.tmp`;
+  fs.writeFileSync(tempPath, JSON.stringify(state, null, 2), 'utf8');
+  fs.renameSync(tempPath, filePath);
+  return { saved: true };
+});
+
+ipcMain.handle('sync-clickup', async () => {
+  const accounts = readAccounts();
+  const saved = userAccounts(accounts).clickup;
+  if (!saved) throw new Error('Connect ClickUp from Profile first.');
+  const token = saved.tokenSet.access_token;
+  const teamsData = await apiJson('https://api.clickup.com/api/v2/team', token);
+  const teams = teamsData.teams || [];
+  const tasks = [];
+  const projects = [];
+  const members = [];
+
+  for (const team of teams.slice(0, 2)) {
+    for (const m of (team.members || [])) {
+      if (m.user) {
+        members.push({
+          id: m.user.id,
+          username: m.user.username || m.user.email,
+          email: m.user.email || '',
+          teamId: team.id
+        });
+      }
+    }
+    try {
+      const spacesData = await apiJson(`https://api.clickup.com/api/v2/team/${encodeURIComponent(team.id)}/space?archived=false`, token);
+      for (const space of (spacesData.spaces || []).slice(0, 5)) {
+        try {
+          const listsData = await apiJson(`https://api.clickup.com/api/v2/space/${encodeURIComponent(space.id)}/list?archived=false`, token);
+          for (const lst of (listsData.lists || [])) {
+            projects.push({ id: `cu-list-${lst.id}`, rawId: lst.id, teamId: team.id, name: lst.name, space: space.name, workspace: team.name });
+          }
+        } catch {}
+      }
+    } catch {}
+
+    try {
+      const taskData = await apiJson(`https://api.clickup.com/api/v2/team/${encodeURIComponent(team.id)}/task?subtasks=true&include_closed=true`, token);
+      for (const task of (taskData.tasks || []).slice(0, 20)) {
+        const rawStatus = (task.status?.status || 'to do').toLowerCase();
+        const status = rawStatus.includes('complete') || rawStatus.includes('done') || rawStatus.includes('closed')
+          ? 'completed'
+          : rawStatus.includes('progress') || rawStatus.includes('review') || rawStatus.includes('active')
+            ? 'in-progress'
+            : 'todo';
+        tasks.push({
+          id: `cu-${task.id}`,
+          rawId: task.id,
+          teamId: team.id,
+          title: task.name,
+          project: task.list?.name || team.name || 'ClickUp Workspace',
+          status,
+          priority: (task.priority?.priority || 'normal').toLowerCase(),
+          description: task.text_content || task.description || `Synced from ClickUp (${team.name})`,
+          assignees: (task.assignees || []).map(a => a.username || a.email).filter(Boolean),
+          slackChannel: `#proj-${(task.list?.name || team.name || 'general').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`,
+          source: 'clickup-live'
+        });
+      }
+    } catch {
+      // Continue if a workspace has restricted task permissions.
+    }
+  }
+  return { teams: teams.map(t => ({ id: t.id, name: t.name })), projects, members, tasks, syncedAt: new Date().toISOString() };
+});
+
+ipcMain.handle('execute-hiring-pipeline', async (_event, payload) => {
+  const { candidateName, candidateEmail, candidateRole, clickupTargetId, addToSlack, slackChannelId } = payload;
+  const accounts = readAccounts();
+  const cuSaved = userAccounts(accounts).clickup;
+  const slSaved = userAccounts(accounts).slack;
+  const report = { clickup: 'skipped', slack: 'skipped' };
+
+  // 1. ClickUp real-time API action
+  if (cuSaved && clickupTargetId) {
+    const cuToken = cuSaved.tokenSet.access_token;
+    try {
+      const teamsData = await apiJson('https://api.clickup.com/api/v2/team', cuToken);
+      const firstTeam = (teamsData.teams || [])[0];
+      let matchedUserId = null;
+
+      if (firstTeam && candidateEmail) {
+        const existing = (firstTeam.members || []).find(m => m.user?.email?.toLowerCase() === candidateEmail.toLowerCase());
+        if (existing) {
+          matchedUserId = existing.user.id;
+        } else {
+          try {
+            const invited = await apiJson(`https://api.clickup.com/api/v2/team/${encodeURIComponent(firstTeam.id)}/user`, cuToken, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email: candidateEmail, admin: false })
+            });
+            matchedUserId = invited?.user?.id || null;
+            report.clickup = 'Invited to ClickUp workspace';
+          } catch (invErr) {
+            report.clickup = `ClickUp invite note: ${invErr.message}`;
+          }
+        }
+      }
+
+      if (String(clickupTargetId).startsWith('cu-list-')) {
+        const listId = String(clickupTargetId).slice('cu-list-'.length);
+        const created = await apiJson(`https://api.clickup.com/api/v2/list/${encodeURIComponent(listId)}/task`, cuToken, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: `Onboard ${candidateName} (${candidateRole})`,
+            description: `Hired via OmniDesk Pipeline. Candidate Email: ${candidateEmail || 'N/A'}`,
+            assignees: matchedUserId ? [matchedUserId] : []
+          })
+        });
+        report.clickup = matchedUserId ? `Created ClickUp task & assigned ${candidateName}` : `Created ClickUp task (${created.id}) in project`;
+      } else if (String(clickupTargetId).startsWith('cu-')) {
+        const taskId = String(clickupTargetId).slice(3);
+        if (matchedUserId) {
+          await apiJson(`https://api.clickup.com/api/v2/task/${encodeURIComponent(taskId)}`, cuToken, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ assignees: { add: [matchedUserId] } })
+          });
+        }
+        await apiJson(`https://api.clickup.com/api/v2/task/${encodeURIComponent(taskId)}/comment`, cuToken, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ comment_text: `OmniDesk Pipeline: Hired ${candidateName} (${candidateRole})${candidateEmail ? ` <${candidateEmail}>` : ''}.` })
+        });
+        report.clickup = matchedUserId ? `Assigned ${candidateName} & logged on ClickUp` : 'Logged hiring update on ClickUp task';
+      }
+    } catch (err) {
+      report.clickup = `ClickUp API error: ${err.message}`;
+    }
+  }
+
+  // 2. Slack real-time API action
+  if (addToSlack && slSaved && slackChannelId && String(slackChannelId).startsWith('sl-')) {
+    const slToken = slSaved.tokenSet.access_token;
+    const rawChannelId = String(slackChannelId).slice(3);
+    try {
+      let slackUserId = null;
+      try {
+        const usersRes = await apiJson('https://slack.com/api/users.list?limit=100', slToken);
+        const match = (usersRes.members || []).find(m =>
+          (candidateEmail && m.profile?.email?.toLowerCase() === candidateEmail.toLowerCase()) ||
+          (m.real_name?.toLowerCase() === candidateName.toLowerCase())
+        );
+        slackUserId = match?.id || null;
+      } catch {}
+
+      if (slackUserId) {
+        await apiJson('https://slack.com/api/conversations.invite', slToken, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ channel: rawChannelId, users: slackUserId })
+        });
+        report.slack = `Added ${candidateName} to real Slack channel`;
+      } else {
+        report.slack = 'User email not in Slack workspace yet (Slack requires workspace membership before channel invite)';
+      }
+
+      try {
+        await apiJson('https://slack.com/api/chat.postMessage', slToken, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            channel: rawChannelId,
+            text: `OmniDesk Pipeline: *${candidateName}* (${candidateRole}) was hired and linked to this project.`
+          })
+        });
+      } catch {}
+    } catch (err) {
+      report.slack = `Slack API: ${err.message}`;
+    }
+  }
+
+  return report;
+});
+
+ipcMain.handle('update-clickup-task', async (_event, { taskId, comment }) => {
+  const accounts = readAccounts();
+  const saved = userAccounts(accounts).clickup;
+  if (!saved || !String(taskId).startsWith('cu-')) return { updated: false };
+  const rawTaskId = String(taskId).slice(3);
+  const token = saved.tokenSet.access_token;
+  if (comment) {
+    await apiJson(`https://api.clickup.com/api/v2/task/${encodeURIComponent(rawTaskId)}/comment`, token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ comment_text: comment })
+    });
+  }
+  return { updated: true };
+});
+
+ipcMain.handle('sync-slack', async () => {
+  const accounts = readAccounts();
+  const saved = userAccounts(accounts).slack;
+  if (!saved) throw new Error('Connect Slack from Profile first.');
+  const token = saved.tokenSet.access_token;
+  const auth = await apiJson('https://slack.com/api/auth.test', token);
+  const workspaceName = auth.team || saved.account?.workspace || 'Slack Workspace';
+
+  let members = [];
+  try {
+    const usersRes = await apiJson('https://slack.com/api/users.list?limit=50', token);
+    members = (usersRes.members || [])
+      .filter(m => !m.deleted && !m.is_bot && m.id !== 'USLACKBOT')
+      .map(m => ({ id: m.id, name: m.real_name || m.profile?.display_name || m.name, email: m.profile?.email || '' }));
+  } catch {
+    if (saved.account?.name) members = [{ id: saved.account.id, name: saved.account.name, email: saved.account.email || '' }];
+  }
+
+  let channels = [];
+  let missingChannelsScope = false;
+  try {
+    const convRes = await apiJson('https://slack.com/api/conversations.list?types=public_channel,private_channel&exclude_archived=true&limit=30', token);
+    channels = (convRes.channels || []).map(ch => ({
+      id: `sl-${ch.id}`,
+      name: `#${ch.name}`,
+      workspace: workspaceName,
+      linkedProject: ch.topic?.value || ch.purpose?.value || 'Slack Channel',
+      members: members.slice(0, ch.num_members || members.length).map(m => m.name),
+      messages: [],
+      source: 'slack-live'
+    }));
+  } catch (err) {
+    if (String(err.message || '').includes('missing_scope')) {
+      missingChannelsScope = true;
+    }
+  }
+
+  return {
+    workspace: { id: auth.team_id, name: workspaceName, url: auth.url },
+    members,
+    channels,
+    missingChannelsScope,
+    syncedAt: new Date().toISOString()
+  };
 });
 
 app.on('before-quit', () => {

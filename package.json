@@ -9,6 +9,7 @@
     "electron": "^45.4.1"
   },
   "dependencies": {
+    "lucide": "^1.84.0",
     "mssql": "^12.7.2"
   }
 }

@@ -13,14 +13,27 @@
         <img src="omnidesk-logo.png" alt="">
       </div>
     </div>
-    
+
     <nav class="nav-menu">
-      <button class="nav-btn active" data-tab="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg></button>
-      <button class="nav-btn" data-tab="linkedin" aria-label="LinkedIn" title="LinkedIn"><span class="app-logo linkedin-logo" aria-hidden="true">in</span></button>
-      <button class="nav-btn" data-tab="clickup" aria-label="ClickUp" title="ClickUp"><svg class="app-logo clickup-logo" viewBox="0 0 32 32" aria-hidden="true"><path d="m6 13 10-9 10 9-4 4-6-5-6 5zM6 23l4-4 6 5 6-5 4 4-10 7z"/></svg></button>
-      <button class="nav-btn" data-tab="slack" aria-label="Slack" title="Slack"><svg class="app-logo slack-logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M12 3a3 3 0 1 1 3 3h-3zm0 8h3v9a3 3 0 1 1-3-3zm8 0h9a3 3 0 1 1 0 6h-9zm-8 0h9v3h-9zm8 8h3v7a3 3 0 1 1-6 0v-7zM3 17a3 3 0 1 1 3 3H3zm8 0h9v3h-9z"/></svg></button>
+      <button class="nav-btn active" data-tab="home" aria-label="Home" title="Home">
+        <i data-lucide="layout-dashboard"></i>
+      </button>
+      <button class="nav-btn" data-tab="linkedin" aria-label="LinkedIn" title="LinkedIn">
+        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg>
+        <span class="nav-badge" id="nav-badge-linkedin" hidden>0</span>
+      </button>
+      <button class="nav-btn" data-tab="clickup" aria-label="ClickUp" title="ClickUp">
+        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-1" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-1" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-1)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-1)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg>
+        <span class="nav-badge" id="nav-badge-clickup" hidden>0</span>
+      </button>
+      <button class="nav-btn" data-tab="slack" aria-label="Slack" title="Slack">
+        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
+        <span class="nav-badge" id="nav-badge-slack" hidden>0</span>
+      </button>
       <div class="nav-divider"></div>
-      <button class="nav-btn" data-tab="profile" aria-label="Profile and settings" title="Profile and settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0z"/></svg></button>
+      <button class="nav-btn" data-tab="profile" aria-label="Profile and settings" title="Profile and settings">
+        <i data-lucide="settings"></i>
+      </button>
     </nav>
 
     <div class="sidebar-footer">
@@ -35,51 +48,265 @@
   <main class="main-content">
     <header class="top-header">
       <div class="search-box">
-        <input type="text" placeholder="Global search across LinkedIn, Slack, ClickUp...">
+        <i data-lucide="search" class="search-icon"></i>
+        <input type="text" id="global-search-input" placeholder="Global search across LinkedIn, Slack, ClickUp...">
+        <div id="global-search-results" class="search-results-dropdown" hidden></div>
       </div>
-      <button class="btn-primary" id="btn-quick-onboard">+ Quick Onboard</button>
+      <div class="header-actions">
+        <button class="icon-btn" id="btn-theme-toggle" aria-label="Toggle light or dark theme" title="Switch Light / Dark Mode">
+          <i data-lucide="sun" id="theme-toggle-icon"></i>
+        </button>
+        <button class="icon-btn" id="btn-notifications" aria-label="Notifications" title="App Notifications">
+          <i data-lucide="bell"></i>
+          <span class="bell-count" id="header-notif-count" hidden>0</span>
+        </button>
+        <button class="btn-primary btn-icon-text" id="btn-quick-onboard">
+          <i data-lucide="user-plus"></i>
+          <span>Quick Onboard</span>
+        </button>
+      </div>
     </header>
 
     <!-- TAB 1: HOME -->
     <section id="tab-home" class="tab-pane active">
-      <div class="pane-header">
-        <h1>Unified Workspace Dashboard</h1>
-        <p>Real-time cross-platform activity summary for Devcubix</p>
+      <div class="pane-header pane-header-row">
+        <div>
+          <h1>Unified Workspace Dashboard</h1>
+          <p>Real-time cross-platform hiring &amp; onboarding pipeline for Devcubix</p>
+        </div>
+        <button class="btn-secondary btn-icon-text" id="btn-home-run-pipeline">
+          <i data-lucide="workflow"></i>
+          <span>Launch Hiring Pipeline</span>
+        </button>
       </div>
+
       <div class="card pipeline-card">
-        <h3>Automated Cross-Platform Pipeline</h3>
+        <div class="card-head-row">
+          <div>
+            <h3>Automated Cross-Platform Pipeline</h3>
+            <p class="card-sub" id="pipeline-last-run">Hire on LinkedIn &rarr; Assign to ClickUp Project &rarr; Provision in Slack Workspace</p>
+          </div>
+          <span class="pill pill-live"><i data-lucide="activity" class="mini-icon"></i> Seamless Sync Active</span>
+        </div>
         <div class="pipeline-track">
-          <div class="step-card"><span class="badge"><span class="app-logo linkedin-logo">in</span></span><p>Candidate Approved</p></div>
-          <div class="connector">&rarr;</div>
-          <div class="step-card"><span class="badge"><svg class="app-logo clickup-logo" viewBox="0 0 32 32"><path d="m6 13 10-9 10 9-4 4-6-5-6 5zM6 23l4-4 6 5 6-5 4 4-10 7z"/></svg></span><p>Tasks Created</p></div>
-          <div class="connector">&rarr;</div>
-          <div class="step-card"><span class="badge"><svg class="app-logo slack-logo" viewBox="0 0 32 32"><path d="M12 3a3 3 0 1 1 3 3h-3zm0 8h3v9a3 3 0 1 1-3-3zm8 0h9a3 3 0 1 1 0 6h-9zm-8 0h9v3h-9zm8 8h3v7a3 3 0 1 1-6 0v-7zM3 17a3 3 0 1 1 3 3H3zm8 0h9v3h-9z"/></svg></span><p>Channel Provisioned</p></div>
+          <div class="step-card" id="pipe-step-linkedin">
+            <span class="badge">
+              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg>
+            </span>
+            <p><strong>1. Candidate Approved</strong></p>
+            <small id="pipe-linkedin-sub">Select applicant or enter hire</small>
+          </div>
+          <div class="connector"><i data-lucide="arrow-right"></i></div>
+          <div class="step-card" id="pipe-step-clickup">
+            <span class="badge">
+              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-2" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-2" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-2)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-2)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg>
+            </span>
+            <p><strong>2. Added to ClickUp</strong></p>
+            <small id="pipe-clickup-sub">Assigned to live ClickUp task</small>
+          </div>
+          <div class="connector"><i data-lucide="arrow-right"></i></div>
+          <div class="step-card" id="pipe-step-slack">
+            <span class="badge">
+              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
+            </span>
+            <p><strong>3. Added to Slack</strong></p>
+            <small id="pipe-slack-sub">Added to Slack workspace channel</small>
+          </div>
         </div>
       </div>
-      <div class="grid-3">
-        <div class="card"><h4>LinkedIn account</h4><p id="home-linkedin-state">Not connected</p></div>
-        <div class="card"><h4>ClickUp account</h4><p id="home-clickup-state">Not connected</p></div>
-        <div class="card"><h4>Slack account</h4><p id="home-slack-state">Not connected</p></div>
-        <div class="card"><h4>Gmail inbox</h4><p id="home-gmail-state">Not connected</p></div>
+
+      <div class="grid-4">
+        <div class="card stat-card clickable-card" data-jump="linkedin">
+          <div class="stat-top"><h4>LinkedIn</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg></div>
+          <div class="stat-value" id="home-linkedin-count">0 hired</div>
+          <p id="home-linkedin-state">Not connected</p>
+        </div>
+        <div class="card stat-card clickable-card" data-jump="clickup">
+          <div class="stat-top"><h4>ClickUp</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-3" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-3" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-3)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-3)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg></div>
+          <div class="stat-value" id="home-clickup-count">0 active</div>
+          <p id="home-clickup-state">Not connected</p>
+        </div>
+        <div class="card stat-card clickable-card" data-jump="slack">
+          <div class="stat-top"><h4>Slack</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg></div>
+          <div class="stat-value" id="home-slack-count">0 channels</div>
+          <p id="home-slack-state">Not connected</p>
+        </div>
+        <div class="card stat-card clickable-card" data-jump="profile">
+          <div class="stat-top"><h4>Gmail Inbox</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.7-5.4 3.7-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2A9.8 9.8 0 0 0 2.2 12 9.8 9.8 0 0 0 12 21.8c5.6 0 9.4-3.9 9.4-9.5 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.3 7.5 6.5 9.8A5.9 5.9 0 0 1 12 6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2c-3.8 0-7.1 2.2-8.7 5.3Z"/><path fill="#FBBC05" d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.4c1.6 3.2 4.9 5.5 8.8 5.5Z"/><path fill="#4285F4" d="M21.4 12.3c0-.6-.1-1.2-.2-1.7H12v3.9h5.4c-.3 1.3-1 2.4-2 3.1l3 2.5c1.8-1.7 3-4.2 3-7.8Z"/></svg></div>
+          <div class="stat-value" id="home-gmail-count">Sync</div>
+          <p id="home-gmail-state">Not connected</p>
+        </div>
+      </div>
+
+      <div class="dashboard-split">
+        <div class="card">
+          <div class="card-head-row">
+            <h3>Hired Workers &amp; Pipeline Log</h3>
+            <span class="muted-text" id="home-workers-total">0 onboarded</span>
+          </div>
+          <div id="home-pipeline-log" class="stack-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h3>App Notifications</h3>
+            <button class="btn-text" id="btn-mark-all-read">Mark all read</button>
+          </div>
+          <div class="filter-pills" id="home-notif-filters">
+            <button class="filter-pill active" data-app="all">All</button>
+            <button class="filter-pill" data-app="linkedin">LinkedIn</button>
+            <button class="filter-pill" data-app="clickup">ClickUp</button>
+            <button class="filter-pill" data-app="slack">Slack</button>
+            <button class="filter-pill" data-app="gmail">Gmail</button>
+          </div>
+          <div id="home-notifications-list" class="stack-list"></div>
+        </div>
       </div>
     </section>
 
     <!-- TAB 2: LINKEDIN -->
     <section id="tab-linkedin" class="tab-pane">
-      <div class="pane-header"><h1>LinkedIn Pipeline</h1><p>Candidate evaluation</p></div>
-      <div class="card"><p>LinkedIn Integration UI Area</p></div>
+      <div class="pane-header pane-header-row">
+        <div>
+          <h1>LinkedIn Hiring &amp; Messages</h1>
+          <p>Review job applicants, reply to pending messages, and hire directly into ClickUp &amp; Slack</p>
+        </div>
+        <div class="header-actions">
+          <span class="pill" id="linkedin-conn-pill">Account status</span>
+          <button class="btn-primary btn-icon-text" id="btn-linkedin-quick-hire">
+            <i data-lucide="user-plus"></i>
+            <span>Hire Candidate</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card stat-card"><div class="stat-top"><h4>Pending Messages</h4><i data-lucide="mail" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-pending">0</div><p>Awaiting reply or decision</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Active Job Hirings</h4><i data-lucide="briefcase" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-jobs">0</div><p>Open roles receiving applicants</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Hired Candidates</h4><i data-lucide="check-circle-2" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-hired">0</div><p>Added to ClickUp &amp; Slack</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Current Workers</h4><i data-lucide="users" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-workers">0</div><p>Active across workspaces</p></div>
+      </div>
+
+      <div class="dashboard-split">
+        <div class="card">
+          <div class="card-head-row">
+            <h3>Job Hirings &amp; Applicants</h3>
+            <span class="muted-text">Click a job to expand</span>
+          </div>
+          <div id="linkedin-jobs-list" class="stack-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h3>LinkedIn Messages</h3>
+            <div class="filter-pills" id="linkedin-msg-filters">
+              <button class="filter-pill active" data-filter="all">All</button>
+              <button class="filter-pill" data-filter="pending">Pending</button>
+              <button class="filter-pill" data-filter="replied">Replied</button>
+            </div>
+          </div>
+          <div id="linkedin-messages-list" class="stack-list"></div>
+        </div>
+      </div>
+
+      <div class="card section-spacer">
+        <div class="card-head-row">
+          <h3>LinkedIn Notifications</h3>
+          <span class="muted-text">Hiring &amp; message alerts</span>
+        </div>
+        <div id="linkedin-notifications-list" class="stack-list"></div>
+      </div>
     </section>
 
     <!-- TAB 3: CLICKUP -->
     <section id="tab-clickup" class="tab-pane">
-      <div class="pane-header"><h1>ClickUp Sprints</h1><p>Active tasks</p></div>
-      <div class="card"><p>ClickUp Integration UI Area</p></div>
+      <div class="pane-header pane-header-row">
+        <div>
+          <h1>ClickUp Projects &amp; Sprints</h1>
+          <p>Track To Do, In Progress, and Completed projects with assigned workers &amp; Slack channels</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn-secondary btn-icon-text" id="btn-sync-clickup">
+            <i data-lucide="refresh-cw"></i>
+            <span>Sync ClickUp</span>
+          </button>
+          <button class="btn-primary btn-icon-text" id="btn-new-task">
+            <i data-lucide="plus"></i>
+            <span>New Project / Task</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card stat-card"><div class="stat-top"><h4>Total Projects / Tasks</h4><i data-lucide="layers" class="stat-lucide"></i></div><div class="stat-value" id="cu-stat-total">0</div><p id="cu-sync-meta">Workspace ready</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>To Do</h4><i data-lucide="circle-dashed" class="stat-lucide"></i></div><div class="stat-value status-todo" id="cu-stat-todo">0</div><p>Queued &amp; newly started</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>In Progress</h4><i data-lucide="clock" class="stat-lucide"></i></div><div class="stat-value status-progress" id="cu-stat-progress">0</div><p>Active workers assigned</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Completed</h4><i data-lucide="check-check" class="stat-lucide"></i></div><div class="stat-value status-done" id="cu-stat-completed">0</div><p>Delivered milestones</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <h3>Projects &amp; Tasks</h3>
+          <div class="filter-pills" id="clickup-status-filters">
+            <button class="filter-pill active" data-status="all">All</button>
+            <button class="filter-pill" data-status="todo">To Do</button>
+            <button class="filter-pill" data-status="in-progress">In Progress</button>
+            <button class="filter-pill" data-status="completed">Completed</button>
+          </div>
+        </div>
+        <div id="clickup-tasks-list" class="stack-list"></div>
+      </div>
+
+      <div class="card section-spacer">
+        <div class="card-head-row">
+          <h3>ClickUp Notifications</h3>
+          <span class="muted-text">Task assignments &amp; status updates</span>
+        </div>
+        <div id="clickup-notifications-list" class="stack-list"></div>
+      </div>
     </section>
 
     <!-- TAB 4: SLACK -->
     <section id="tab-slack" class="tab-pane">
-      <div class="pane-header"><h1>Slack Workspace</h1><p>Team discussions</p></div>
-      <div class="card"><p>Slack Integration UI Area</p></div>
+      <div class="pane-header pane-header-row">
+        <div>
+          <h1>Slack Workspaces &amp; Channels</h1>
+          <p>Manage active workspaces, project channels, onboarded workers, and live discussions</p>
+        </div>
+        <div class="header-actions">
+          <span class="pill" id="slack-workspace-pill">Workspace status</span>
+          <button class="btn-primary btn-icon-text" id="btn-new-channel">
+            <i data-lucide="hash"></i>
+            <span>Create Channel</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card stat-card"><div class="stat-top"><h4>Workspaces</h4><i data-lucide="building-2" class="stat-lucide"></i></div><div class="stat-value" id="sl-stat-workspaces">0</div><p id="sl-workspace-name">Not connected</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Active Channels</h4><i data-lucide="hash" class="stat-lucide"></i></div><div class="stat-value" id="sl-stat-channels">0</div><p>Linked to ClickUp projects</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Active Members</h4><i data-lucide="users" class="stat-lucide"></i></div><div class="stat-value" id="sl-stat-members">0</div><p>Including onboarded hires</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Slack Alerts</h4><i data-lucide="bell-ring" class="stat-lucide"></i></div><div class="stat-value" id="sl-stat-alerts">0</div><p>Unread workspace notifications</p></div>
+      </div>
+
+      <div class="dashboard-split">
+        <div class="card">
+          <div class="card-head-row">
+            <h3>Workspaces &amp; Channels</h3>
+            <span class="muted-text">Click a channel to expand</span>
+          </div>
+          <div id="slack-workspaces-summary" class="stack-list"></div>
+          <div id="slack-channels-list" class="stack-list section-spacer-sm"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h3>Slack Notifications</h3>
+            <span class="muted-text">Channel &amp; onboarding alerts</span>
+          </div>
+          <div id="slack-notifications-list" class="stack-list"></div>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 5: PROFILE & SETTINGS (Nested Layout) -->
@@ -89,11 +316,9 @@
       </div>
 
       <div class="settings-container card">
-        
-        <!-- Inner Settings Sidebar -->
         <div class="settings-sidebar">
           <div class="settings-user-info">
-            <div class="avatar">S</div>
+            <div class="avatar" id="sidebar-avatar">S</div>
             <div>
               <strong id="profile-display-name">OmniDesk User</strong>
               <small id="profile-username">Loading profile...</small>
@@ -102,15 +327,30 @@
           <span class="settings-label">MENU</span>
           <button class="settings-nav-btn active" data-settings="my-profile">My Profile</button>
           <button class="settings-nav-btn" data-settings="connected-accounts">Connected Accounts</button>
+          <button class="settings-nav-btn" data-settings="notifications">Notifications</button>
           <button class="settings-nav-btn" data-settings="security">Security</button>
+          <div class="settings-sidebar-spacer"></div>
+          <button class="btn-secondary btn-icon-text" id="btn-logout">
+            <i data-lucide="log-out"></i>
+            <span>Sign Out</span>
+          </button>
         </div>
 
-        <!-- Inner Settings Content Area -->
         <div class="settings-content">
-          
-          <!-- Section: My Profile -->
           <div id="settings-my-profile" class="settings-section active">
             <h2>My Profile</h2>
+            <div class="settings-row">
+              <div class="settings-info">
+                <h4>Profile Picture</h4>
+                <p>Upload a custom avatar displayed in your OmniDesk profile.</p>
+              </div>
+              <div class="settings-action">
+                <div class="avatar avatar-lg" id="profile-avatar-preview">S</div>
+                <input type="file" id="profile-avatar-input" accept="image/*" hidden>
+                <button class="btn-secondary btn-sm" id="btn-upload-avatar">Upload Photo</button>
+                <button class="btn-text btn-sm" id="btn-remove-avatar" hidden>Remove</button>
+              </div>
+            </div>
             <div class="settings-row">
               <div class="settings-info">
                 <h4>Full Name</h4>
@@ -118,7 +358,8 @@
               </div>
               <div class="settings-action">
                 <strong id="profile-full-name">OmniDesk User</strong>
-                <button class="btn-text">Edit</button>
+                <input type="text" id="profile-name-input" class="inline-edit-input" hidden>
+                <button class="btn-text" id="btn-edit-profile-name">Edit</button>
               </div>
             </div>
             <div class="settings-row">
@@ -132,14 +373,16 @@
             </div>
           </div>
 
-          <!-- Section: Connected Accounts (Integrations) -->
           <div id="settings-connected-accounts" class="settings-section">
             <h2>Connected Accounts</h2>
             <p class="accounts-intro">After the app owner configures each provider once, you can sign in directly on that provider's page. Never enter your account password here.</p>
-            
+
             <div class="settings-row account-row" data-provider="gmail">
               <div class="settings-info">
-                <h4><span class="app-logo google-logo" aria-hidden="true">G</span> Gmail</h4>
+                <h4>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.7-5.4 3.7-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2A9.8 9.8 0 0 0 2.2 12 9.8 9.8 0 0 0 12 21.8c5.6 0 9.4-3.9 9.4-9.5 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.3 7.5 6.5 9.8A5.9 5.9 0 0 1 12 6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2c-3.8 0-7.1 2.2-8.7 5.3Z"/><path fill="#FBBC05" d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.4c1.6 3.2 4.9 5.5 8.8 5.5Z"/><path fill="#4285F4" d="M21.4 12.3c0-.6-.1-1.2-.2-1.7H12v3.9h5.4c-.3 1.3-1 2.4-2 3.1l3 2.5c1.8-1.7 3-4.2 3-7.8Z"/></svg>
+                  Gmail
+                </h4>
                 <p>Connect to show this account and sync recent inbox messages.</p>
               </div>
               <div class="settings-action">
@@ -150,8 +393,11 @@
 
             <div class="settings-row account-row" data-provider="slack">
               <div class="settings-info">
-                <h4><svg class="app-logo slack-logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M12 3a3 3 0 1 1 3 3h-3zm0 8h3v9a3 3 0 1 1-3-3zm8 0h9a3 3 0 1 1 0 6h-9zm-8 0h9v3h-9zm8 8h3v7a3 3 0 1 1-6 0v-7zM3 17a3 3 0 1 1 3 3H3zm8 0h9v3h-9z"/></svg> Slack</h4>
-                <p>Connect your account to display your Slack profile.</p>
+                <h4>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
+                  Slack
+                </h4>
+                <p>Connect your account to display your Slack workspace &amp; profile.</p>
               </div>
               <div class="settings-action">
                 <span class="account-email">Not connected</span>
@@ -161,7 +407,10 @@
 
             <div class="settings-row account-row" data-provider="linkedin">
               <div class="settings-info">
-                <h4><span class="app-logo linkedin-logo" aria-hidden="true">in</span> LinkedIn</h4>
+                <h4>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg>
+                  LinkedIn
+                </h4>
                 <p>Connect your member profile using LinkedIn sign-in.</p>
               </div>
               <div class="settings-action">
@@ -172,7 +421,10 @@
 
             <div class="settings-row account-row" data-provider="clickup">
               <div class="settings-info">
-                <h4><svg class="app-logo clickup-logo" viewBox="0 0 32 32" aria-hidden="true"><path d="m6 13 10-9 10 9-4 4-6-5-6 5zM6 23l4-4 6 5 6-5 4 4-10 7z"/></svg> ClickUp</h4>
+                <h4>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-4" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-4" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-4)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-4)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg>
+                  ClickUp
+                </h4>
                 <p>Connect a ClickUp workspace account.</p>
               </div>
               <div class="settings-action">
@@ -188,25 +440,228 @@
             </div>
           </div>
 
-          <!-- Section: Security -->
+          <div id="settings-notifications" class="settings-section">
+            <h2>Notification Settings</h2>
+            <p class="accounts-intro">Choose which apps can send notifications and alerts inside OmniDesk.</p>
+            <div class="settings-row">
+              <div class="settings-info">
+                <h4>LinkedIn Notifications</h4>
+                <p>Hiring updates, applicant approvals, and LinkedIn alerts.</p>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="notif-pref-linkedin" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-info">
+                <h4>ClickUp Notifications</h4>
+                <p>Project syncs, task assignments, and status changes.</p>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="notif-pref-clickup" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-info">
+                <h4>Slack Notifications</h4>
+                <p>Workspace channel messages, onboarding, and member alerts.</p>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="notif-pref-slack" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-info">
+                <h4>Gmail Notifications</h4>
+                <p>Unread inbox sync alerts from your connected Gmail account.</p>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="notif-pref-gmail" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-info">
+                <h4>Desktop Notification Popups</h4>
+                <p>Show native Windows toast alerts when enabled app events arrive.</p>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="notif-pref-desktop" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+
           <div id="settings-security" class="settings-section">
             <h2>Security</h2>
             <div class="settings-row">
               <div class="settings-info">
                 <h4>Password</h4>
-                <p>Set a unique password to protect your local database account.</p>
+                <p>Change your local OmniDesk database account password.</p>
               </div>
               <div class="settings-action">
-                <button class="btn-secondary">Change Password</button>
+                <button class="btn-secondary" id="btn-open-password-modal">Change Password</button>
               </div>
             </div>
           </div>
-
         </div>
       </div>
     </section>
-
   </main>
+
+  <!-- MODAL: Change Password -->
+  <div id="password-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Change Password</h3>
+        <button class="modal-close" data-close-modal="password-modal">&times;</button>
+      </div>
+      <form id="password-form" class="modal-form">
+        <label>
+          <span>Current Password</span>
+          <input type="password" id="sec-current-pass" required placeholder="Enter current password">
+        </label>
+        <label>
+          <span>New Password</span>
+          <input type="password" id="sec-new-pass" required placeholder="Enter new password">
+        </label>
+        <p id="sec-pass-feedback" class="account-feedback"></p>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="password-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Automated Hiring & Onboarding Pipeline -->
+  <div id="pipeline-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Hire &amp; Onboard Pipeline</h3>
+        <button class="modal-close" data-close-modal="pipeline-modal">&times;</button>
+      </div>
+      <p class="modal-sub">Approve a LinkedIn candidate, assign them to a ClickUp project, and add them to the related Slack workspace channel in one flow.</p>
+      <form id="pipeline-form" class="modal-form">
+        <label>
+          <span>Candidate / Worker Name</span>
+          <input type="text" id="pipe-candidate-name" required placeholder="e.g. Ayesha Khan">
+        </label>
+        <label>
+          <span>Candidate Email (for ClickUp &amp; Slack invite)</span>
+          <input type="email" id="pipe-candidate-email" placeholder="e.g. candidate@company.com">
+        </label>
+        <label>
+          <span>Role / Title</span>
+          <input type="text" id="pipe-candidate-role" required placeholder="e.g. Senior React Developer">
+        </label>
+        <label>
+          <span>Assign to ClickUp Project / Task</span>
+          <select id="pipe-clickup-task" required></select>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="pipe-add-slack" checked>
+          <span>Also add worker to related Slack workspace &amp; channel</span>
+        </label>
+        <label id="pipe-slack-channel-wrap">
+          <span>Target Slack Channel</span>
+          <select id="pipe-slack-channel"></select>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="pipeline-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Execute Hiring Pipeline</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: New ClickUp Project / Task -->
+  <div id="task-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>New ClickUp Project / Task</h3>
+        <button class="modal-close" data-close-modal="task-modal">&times;</button>
+      </div>
+      <form id="task-form" class="modal-form">
+        <label>
+          <span>Task Title</span>
+          <input type="text" id="new-task-title" required placeholder="e.g. Build Auth Microservice">
+        </label>
+        <label>
+          <span>Project Name</span>
+          <input type="text" id="new-task-project" required placeholder="e.g. Core Platform">
+        </label>
+        <label>
+          <span>Initial Status</span>
+          <select id="new-task-status">
+            <option value="todo">To Do</option>
+            <option value="in-progress">In Progress</option>
+            <option value="completed">Completed</option>
+          </select>
+        </label>
+        <label>
+          <span>Linked Slack Channel</span>
+          <input type="text" id="new-task-channel" placeholder="e.g. #proj-core-platform">
+        </label>
+        <label>
+          <span>Description</span>
+          <textarea id="new-task-desc" rows="2" placeholder="Project scope and deliverables..."></textarea>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="task-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Create Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: New Slack Channel -->
+  <div id="channel-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Create Slack Channel</h3>
+        <button class="modal-close" data-close-modal="channel-modal">&times;</button>
+      </div>
+      <form id="channel-form" class="modal-form">
+        <label>
+          <span>Channel Name</span>
+          <input type="text" id="new-channel-name" required placeholder="e.g. #proj-ai-assistant">
+        </label>
+        <label>
+          <span>Workspace</span>
+          <input type="text" id="new-channel-workspace" value="Slack Workspace" required>
+        </label>
+        <label>
+          <span>Linked ClickUp Project</span>
+          <input type="text" id="new-channel-project" placeholder="e.g. AI Assistant">
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="channel-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Provision Channel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- DRAWER: Notifications -->
+  <aside id="notifications-drawer" class="notif-drawer" hidden>
+    <div class="modal-header">
+      <h3>All App Notifications</h3>
+      <button class="modal-close" id="btn-close-notif-drawer">&times;</button>
+    </div>
+    <div class="filter-pills" id="drawer-notif-filters">
+      <button class="filter-pill active" data-app="all">All</button>
+      <button class="filter-pill" data-app="linkedin">LinkedIn</button>
+      <button class="filter-pill" data-app="clickup">ClickUp</button>
+      <button class="filter-pill" data-app="slack">Slack</button>
+      <button class="filter-pill" data-app="gmail">Gmail</button>
+    </div>
+    <div id="drawer-notifications-list" class="stack-list"></div>
+  </aside>
+
   <script src="renderer.js"></script>
 </body>
 </html>
