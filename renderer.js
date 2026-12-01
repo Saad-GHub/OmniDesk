@@ -15,6 +15,7 @@ function createDefaultWorkspace() {
     },
     linkedinJobs: [],
     linkedinMessages: [],
+    detectedCandidates: [],
     clickupProjects: [],
     clickupTasks: [],
     slackWorkspace: null,
@@ -46,6 +47,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
   let workspace = createDefaultWorkspace();
   let connectedAccounts = {};
+  let currentRole = 'Employee';
   let activeNotifFilter = 'all';
   let activeLinkedinMsgFilter = 'all';
   let activeClickupFilter = 'all';
@@ -81,7 +83,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function switchTab(targetTab) {
-    document.querySelectorAll('.nav-menu .nav-btn').forEach(btn => {
+    document.querySelectorAll('.sidebar .nav-btn').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-tab') === targetTab);
     });
     document.querySelectorAll('.main-content > .tab-pane').forEach(pane => {
@@ -89,7 +91,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  document.querySelectorAll('.nav-menu .nav-btn').forEach(button => {
+  document.querySelectorAll('.sidebar .nav-btn').forEach(button => {
     button.addEventListener('click', () => switchTab(button.getAttribute('data-tab')));
   });
 
@@ -245,8 +247,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       log.append(createEmptyNotice('No workers onboarded yet. Hire a candidate or click + Quick Onboard to run the live pipeline.'));
     } else {
       workspace.hiredWorkers.forEach(worker => {
-        const row = document.createElement('div');
-        row.className = 'sub-row';
+        if (!worker.checklist) {
+          worker.checklist = [
+            { label: 'ClickUp Assigned', done: true },
+            { label: 'Slack Added', done: Boolean(worker.slackChannel) },
+            { label: 'Welcome Kit Sent', done: false },
+            { label: 'First Sprint Ready', done: false }
+          ];
+        }
+        const doneSteps = worker.checklist.filter(c => c.done).length;
+        const pct = Math.round((doneSteps / worker.checklist.length) * 100);
+
+        const card = document.createElement('div');
+        card.className = 'worker-card';
+
+        const head = document.createElement('div');
+        head.className = 'worker-head';
         const info = document.createElement('div');
         info.className = 'sub-row-info';
         const title = document.createElement('strong');
@@ -254,8 +270,51 @@ document.addEventListener('DOMContentLoaded', async () => {
         const sub = document.createElement('small');
         sub.textContent = `ClickUp: ${worker.clickupProject}  →  Slack: ${worker.slackChannel || 'Not added'}`;
         info.append(title, sub);
-        row.append(info, makePill(worker.hiredAt || 'Active', 'pill-hired'));
-        log.append(row);
+
+        const actions = document.createElement('div');
+        actions.className = 'sub-row-actions';
+        actions.append(makePill(`${pct}% Onboarded`, pct === 100 ? 'pill-hired' : 'pill-in-progress'));
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'btn-text btn-sm';
+        copyBtn.textContent = 'Copy Welcome';
+        copyBtn.addEventListener('click', () => {
+          const text = `Welcome ${worker.name} (${worker.role})! You have been assigned to ClickUp project "${worker.clickupProject}"${worker.slackChannel ? ` and Slack channel ${worker.slackChannel}` : ''}.`;
+          navigator.clipboard?.writeText(text).catch(() => {});
+          copyBtn.textContent = 'Copied!';
+          setTimeout(() => { copyBtn.textContent = 'Copy Welcome'; }, 1400);
+        });
+        actions.append(copyBtn);
+        head.append(info, actions);
+
+        const barTrack = document.createElement('div');
+        barTrack.className = 'progress-track';
+        const barFill = document.createElement('div');
+        barFill.className = 'progress-fill fill-done';
+        barFill.style.width = `${pct}%`;
+        barTrack.append(barFill);
+
+        const checks = document.createElement('div');
+        checks.className = 'checklist-grid';
+        worker.checklist.forEach(step => {
+          const lbl = document.createElement('label');
+          lbl.className = `check-item${step.done ? ' checked' : ''}`;
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.checked = step.done;
+          cb.addEventListener('change', () => {
+            step.done = cb.checked;
+            saveWorkspace();
+            renderHome();
+          });
+          const span = document.createElement('span');
+          span.textContent = step.label;
+          lbl.append(cb, span);
+          checks.append(lbl);
+        });
+
+        card.append(head, barTrack, checks);
+        log.append(card);
       });
     }
 
@@ -534,6 +593,42 @@ document.addEventListener('DOMContentLoaded', async () => {
         msgList.append(card);
       });
     }
+
+    const detectedList = document.getElementById('gmail-detected-candidates-list');
+    detectedList.replaceChildren();
+    const detected = workspace.detectedCandidates || [];
+    if (!detected.length) {
+      const msg = connectedAccounts.gmail?.connected
+        ? 'No hiring, LinkedIn, or application emails detected in your latest Gmail inbox.'
+        : 'Connect Gmail in Profile → Connected Accounts to automatically detect hiring & LinkedIn candidate emails.';
+      detectedList.append(createEmptyNotice(msg));
+    } else {
+      detected.forEach(cand => {
+        const row = document.createElement('div');
+        row.className = 'sub-row';
+        const info = document.createElement('div');
+        info.className = 'sub-row-info';
+        const title = document.createElement('strong');
+        title.textContent = `${cand.name}${cand.email ? ` <${cand.email}>` : ''}`;
+        const sub = document.createElement('small');
+        sub.textContent = `${cand.role} · ${cand.snippet || ''}`;
+        info.append(title, sub);
+        const actions = document.createElement('div');
+        actions.className = 'sub-row-actions';
+        actions.append(makePill('Gmail Live', 'pill-gmail'));
+        if (currentRole === 'Admin') {
+          const btn = document.createElement('button');
+          btn.className = 'btn-primary btn-sm';
+          btn.textContent = 'Import to Pipeline';
+          btn.addEventListener('click', () => {
+            openPipelineModal({ name: cand.name, email: cand.email, role: cand.role });
+          });
+          actions.append(btn);
+        }
+        row.append(info, actions);
+        detectedList.append(row);
+      });
+    }
   }
 
   function renderClickUp() {
@@ -546,6 +641,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('cu-stat-todo').textContent = String(todoCount);
     document.getElementById('cu-stat-progress').textContent = String(progressCount);
     document.getElementById('cu-stat-completed').textContent = String(doneCount);
+
+    const chips = document.getElementById('clickup-projects-chips');
+    chips.replaceChildren();
+    (workspace.clickupProjects || []).forEach(proj => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'project-chip';
+      chip.textContent = `${proj.space} / ${proj.name} · + Hire`;
+      chip.title = `Launch Hiring Pipeline for ${proj.name}`;
+      chip.addEventListener('click', () => openPipelineModal({ taskId: proj.id }));
+      chips.append(chip);
+    });
 
     const list = document.getElementById('clickup-tasks-list');
     list.replaceChildren();
@@ -786,8 +893,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  function renderAnalytics() {
+    const tasks = workspace.clickupTasks || [];
+    const todo = tasks.filter(t => t.status === 'todo').length;
+    const progress = tasks.filter(t => t.status === 'in-progress').length;
+    const done = tasks.filter(t => t.status === 'completed').length;
+    const total = tasks.length;
+
+    document.getElementById('leg-todo').textContent = String(todo);
+    document.getElementById('leg-progress').textContent = String(progress);
+    document.getElementById('leg-done').textContent = String(done);
+    document.getElementById('donut-center-pct').textContent = total ? `${Math.round((done / total) * 100)}%` : '0%';
+    document.getElementById('chart-sprint-summary').textContent = total ? `${total} total tasks` : 'No tasks synced yet';
+
+    const circ = 2 * Math.PI * 46;
+    const doneLen = total ? (done / total) * circ : 0;
+    const progLen = total ? (progress / total) * circ : 0;
+    const todoLen = total ? (todo / total) * circ : 0;
+
+    const segDone = document.getElementById('seg-done');
+    const segProg = document.getElementById('seg-progress');
+    const segTodo = document.getElementById('seg-todo');
+    segDone.style.strokeDasharray = `${doneLen} ${circ}`;
+    segDone.style.strokeDashoffset = '0';
+    segProg.style.strokeDasharray = `${progLen} ${circ}`;
+    segProg.style.strokeDashoffset = `${-doneLen}`;
+    segTodo.style.strokeDasharray = `${todoLen} ${circ}`;
+    segTodo.style.strokeDashoffset = `${-(doneLen + progLen)}`;
+
+    const detectedCount = (workspace.detectedCandidates || []).length;
+    const cuAssigned = workspace.hiredWorkers.length;
+    const slAdded = workspace.hiredWorkers.filter(w => Boolean(w.slackChannel)).length;
+    const maxFunnel = Math.max(1, detectedCount, cuAssigned, slAdded);
+    document.getElementById('fun-detected').textContent = String(detectedCount);
+    document.getElementById('fun-clickup').textContent = String(cuAssigned);
+    document.getElementById('fun-slack').textContent = String(slAdded);
+    document.getElementById('bar-detected').style.width = `${Math.round((detectedCount / maxFunnel) * 100)}%`;
+    document.getElementById('bar-clickup').style.width = `${Math.round((cuAssigned / maxFunnel) * 100)}%`;
+    document.getElementById('bar-slack').style.width = `${Math.round((slAdded / maxFunnel) * 100)}%`;
+  }
+
   function renderAll() {
     renderHome();
+    renderAnalytics();
     renderLinkedIn();
     renderClickUp();
     renderSlack();
@@ -945,6 +1093,27 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderNotifications();
   });
 
+  document.getElementById('btn-clear-notifs').addEventListener('click', () => {
+    workspace.notifications = [];
+    saveWorkspace();
+    renderNotifications();
+  });
+
+  document.getElementById('btn-sync-slack').addEventListener('click', () => syncSlack(true));
+
+  document.getElementById('btn-sync-all').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-sync-all');
+    btn.classList.add('spinning');
+    btn.disabled = true;
+    try {
+      await loadAccounts();
+      await syncConnectedProvidersOnLoad();
+    } finally {
+      btn.classList.remove('spinning');
+      btn.disabled = false;
+    }
+  });
+
   document.getElementById('btn-notifications').addEventListener('click', () => {
     const drawer = document.getElementById('notifications-drawer');
     drawer.hidden = !drawer.hidden;
@@ -1051,9 +1220,21 @@ document.addEventListener('DOMContentLoaded', async () => {
       role,
       clickupProject: projectLabel,
       slackChannel: provisionedChannel,
-      hiredAt: 'Just now'
+      hiredAt: 'Just now',
+      checklist: [
+        { label: 'ClickUp Assigned', done: true },
+        { label: 'Slack Added', done: Boolean(provisionedChannel) },
+        { label: 'Welcome Kit Sent', done: false },
+        { label: 'First Sprint Ready', done: false }
+      ]
     });
     workspace.lastPipelineRun = { name, role, clickupProject: projectLabel, slackChannel: provisionedChannel };
+    await ipcRenderer.invoke('log-activity', {
+      category: 'pipeline',
+      title: `Hired ${name} (${role})`,
+      details: `ClickUp: ${apiReport.clickup} | Slack: ${apiReport.slack}`
+    }).catch(() => {});
+    loadAuditAndTeam();
 
     addNotification('linkedin', `Hired ${name} (${role})`, `Target project: ${projectLabel}`);
     addNotification('clickup', `${projectLabel} updated`, apiReport.clickup);
@@ -1258,9 +1439,138 @@ document.addEventListener('DOMContentLoaded', async () => {
     ipcRenderer.invoke('logout-user');
   });
 
+  // --- Audit Log & Team RBAC ---
+  async function loadAuditAndTeam() {
+    try {
+      const logs = await ipcRenderer.invoke('get-activity-logs');
+      const logsList = document.getElementById('audit-logs-list');
+      logsList.replaceChildren();
+      document.getElementById('audit-count-meta').textContent = `${logs.length} events`;
+      if (!logs.length) {
+        logsList.append(createEmptyNotice('No SQL Server activity logs recorded yet.'));
+      } else {
+        logs.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'sub-row';
+          const info = document.createElement('div');
+          info.className = 'sub-row-info';
+          const title = document.createElement('strong');
+          title.textContent = `${item.ActionTitle} · ${item.Username || 'system'}`;
+          const sub = document.createElement('small');
+          const when = item.CreatedAt ? new Date(item.CreatedAt).toLocaleString() : '';
+          sub.textContent = `${item.Details || item.Category} · ${when}`;
+          info.append(title, sub);
+          row.append(info, makePill(item.Category.toUpperCase(), 'pill-live'));
+          logsList.append(row);
+        });
+      }
+
+      const users = await ipcRenderer.invoke('get-team-users');
+      const teamList = document.getElementById('team-users-list');
+      teamList.replaceChildren();
+      const visibleUsers = currentRole === 'Admin'
+        ? users
+        : users.filter(u => u.Username === document.getElementById('profile-username').textContent);
+      if (!visibleUsers.length) {
+        teamList.append(createEmptyNotice('No team users found in SQL Server.'));
+      } else {
+        visibleUsers.forEach(u => {
+          const row = document.createElement('div');
+          row.className = 'sub-row';
+          const info = document.createElement('div');
+          info.className = 'sub-row-info';
+          const name = document.createElement('strong');
+          name.textContent = u.Username;
+          const sub = document.createElement('small');
+          sub.textContent = `Joined ${u.CreatedAt ? new Date(u.CreatedAt).toLocaleDateString() : 'Workspace'}`;
+          info.append(name, sub);
+          row.append(info, makePill(u.Role || 'Employee', u.Role === 'Admin' ? 'pill-hired' : 'pill-linkedin'));
+          teamList.append(row);
+        });
+      }
+    } catch {}
+  }
+
+  document.getElementById('btn-refresh-audit').addEventListener('click', loadAuditAndTeam);
+
+  // --- Command Palette (Ctrl+K) ---
+  const cmdModal = document.getElementById('command-palette-modal');
+  const cmdInput = document.getElementById('command-palette-input');
+  const cmdList = document.getElementById('command-palette-list');
+  const commands = [
+    { label: 'Go to Home Dashboard', hint: 'Tab', run: () => switchTab('home') },
+    { label: 'Go to LinkedIn Hiring & Messages', hint: 'Tab', run: () => switchTab('linkedin') },
+    { label: 'Go to ClickUp Projects & Sprints', hint: 'Tab', run: () => switchTab('clickup') },
+    { label: 'Go to Slack Workspaces', hint: 'Tab', run: () => switchTab('slack') },
+    { label: 'Go to Audit Log & Team Roles', hint: 'Tab', run: () => { switchTab('audit'); loadAuditAndTeam(); } },
+    { label: 'Go to Profile & Settings', hint: 'Tab', run: () => switchTab('profile') },
+    { label: 'Launch Hiring Pipeline (Quick Onboard)', hint: 'Action', adminOnly: true, run: () => openPipelineModal() },
+    { label: 'Sync All Connected Accounts', hint: 'Action', run: () => document.getElementById('btn-sync-all').click() },
+    { label: 'Toggle Light / Dark Mode', hint: 'Theme', run: () => document.getElementById('btn-theme-toggle').click() },
+    { label: 'Sign Out', hint: 'Auth', run: () => ipcRenderer.invoke('logout-user') }
+  ];
+
+  function renderCommands(filter = '') {
+    cmdList.replaceChildren();
+    const q = filter.trim().toLowerCase();
+    const available = commands.filter(c => (!c.adminOnly || currentRole === 'Admin') && c.label.toLowerCase().includes(q));
+    available.forEach((cmd, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `command-item${idx === 0 ? ' active' : ''}`;
+      const lbl = document.createElement('span');
+      lbl.textContent = cmd.label;
+      const hint = document.createElement('small');
+      hint.textContent = cmd.hint;
+      btn.append(lbl, hint);
+      btn.addEventListener('click', () => {
+        cmdModal.hidden = true;
+        cmd.run();
+      });
+      cmdList.append(btn);
+    });
+  }
+
+  function openCommandPalette() {
+    cmdInput.value = '';
+    renderCommands('');
+    cmdModal.hidden = false;
+    cmdInput.focus();
+  }
+
+  document.getElementById('btn-command-palette').addEventListener('click', openCommandPalette);
+  cmdInput.addEventListener('input', () => renderCommands(cmdInput.value));
+  cmdInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      cmdList.querySelector('.command-item')?.click();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (cmdModal.hidden) openCommandPalette();
+      else cmdModal.hidden = true;
+    } else if (e.key === 'Escape' && !cmdModal.hidden) {
+      cmdModal.hidden = true;
+    }
+  });
+  cmdModal.addEventListener('click', e => {
+    if (e.target === cmdModal) cmdModal.hidden = true;
+  });
+
   // --- Connected Accounts & Gmail Sync ---
   function renderAccounts(result) {
     connectedAccounts = result.accounts || {};
+    currentRole = result.role || 'Employee';
+    const isAdmin = currentRole === 'Admin';
+    document.getElementById('home-role-pill').textContent = `Role: ${currentRole}`;
+    document.getElementById('rbac-access-pill').textContent = isAdmin ? 'Admin View' : 'Employee View';
+    ['btn-quick-onboard', 'btn-home-run-pipeline', 'btn-linkedin-quick-hire'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.hidden = !isAdmin;
+    });
+
     const preferredAccount = connectedAccounts.gmail?.account || connectedAccounts.slack?.account || connectedAccounts.linkedin?.account || connectedAccounts.clickup?.account;
     const displayName = workspace.profileName || preferredAccount?.name || result.username || 'OmniDesk User';
     document.getElementById('profile-display-name').textContent = displayName;
@@ -1334,9 +1644,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         item.append(copy, date);
         list.append(item);
       });
+      workspace.detectedCandidates = result.detectedCandidates || [];
+      saveWorkspace();
       document.getElementById('gmail-sync-time').textContent = `Synced ${new Date(result.syncedAt).toLocaleTimeString()} · ${result.unreadCount} unread in this view`;
       document.getElementById('home-gmail-state').textContent = `${result.unreadCount} unread in latest ${result.emails.length}`;
       document.getElementById('home-gmail-count').textContent = `${result.unreadCount} unread`;
+      renderAll();
       if (showFeedback) setFeedback('Gmail inbox updated.');
     } catch (error) {
       if (showFeedback) setFeedback(readableError(error) || 'Gmail sync failed.', true);
@@ -1390,6 +1703,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   await loadWorkspace();
   await loadAccounts();
+  await loadAuditAndTeam();
   await syncConnectedProvidersOnLoad();
   window.setInterval(() => {
     if (!inbox.hidden) syncGmail(false);

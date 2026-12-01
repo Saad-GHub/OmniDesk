@@ -41,9 +41,37 @@ const dbConfig = {
 async function connectDB() {
   try {
     await sql.connect(dbConfig);
+    await sql.query(`
+      IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ActivityLogs' AND xtype='U')
+      BEGIN
+        CREATE TABLE ActivityLogs (
+          LogID INT IDENTITY(1,1) PRIMARY KEY,
+          UserID INT NULL,
+          Username VARCHAR(50) NULL,
+          Category VARCHAR(30) NOT NULL,
+          ActionTitle VARCHAR(150) NOT NULL,
+          Details NVARCHAR(500) NULL,
+          CreatedAt DATETIME DEFAULT GETDATE()
+        );
+      END
+    `);
     console.log('✅ Microsoft SQL Server Connected Successfully');
   } catch (err) {
     console.error('❌ Database Connection Failed:', err.message);
+  }
+}
+
+async function recordActivity(category, title, details = '') {
+  try {
+    const req = new sql.Request();
+    req.input('userId', sql.Int, currentUser?.id || null);
+    req.input('username', sql.VarChar, currentUser?.username || 'system');
+    req.input('category', sql.VarChar, String(category).slice(0, 30));
+    req.input('title', sql.VarChar, String(title).slice(0, 150));
+    req.input('details', sql.NVarChar, String(details || '').slice(0, 500));
+    await req.query('INSERT INTO ActivityLogs (UserID, Username, Category, ActionTitle, Details) VALUES (@userId, @username, @category, @title, @details)');
+  } catch {
+    // Do not break app flow if SQL logging is temporarily unavailable.
   }
 }
 
@@ -89,7 +117,12 @@ ipcMain.on('attempt-login', async (event, credentials) => {
     const result = await request.query('SELECT * FROM Users WHERE Username = @userParam AND PasswordHash = @passParam');
 
     if (result.recordset.length > 0) {
-      currentUser = { id: result.recordset[0].UserID, username: result.recordset[0].Username };
+      currentUser = {
+        id: result.recordset[0].UserID,
+        username: result.recordset[0].Username,
+        role: result.recordset[0].Role || 'Employee'
+      };
+      await recordActivity('auth', 'Signed in to OmniDesk', `Role: ${currentUser.role}`);
       event.reply('login-response', { success: true });
       mainWindow.loadFile('index.html'); 
     } else {
@@ -612,33 +645,83 @@ async function refreshAccountIdentities() {
     }
   }
   writeAccounts(savedAccounts);
-  return { username: currentUser?.username, accounts: publicAccounts(connected) };
+  return { username: currentUser?.username, role: currentUser?.role || 'Employee', accounts: publicAccounts(connected) };
 }
 
-ipcMain.handle('connect-account', async (_event, provider) => connectAccount(provider));
+ipcMain.handle('connect-account', async (_event, provider) => {
+  const res = await connectAccount(provider);
+  await recordActivity('oauth', `Connected ${provider}`, res.account?.email || res.account?.name || '');
+  return res;
+});
 ipcMain.handle('get-connected-accounts', async () => refreshAccountIdentities());
 ipcMain.handle('disconnect-account', async (_event, provider) => {
   const accounts = readAccounts();
   const localUserId = String(currentUser.id);
   if (accounts[localUserId]) delete accounts[localUserId][provider];
   writeAccounts(accounts);
+  await recordActivity('oauth', `Disconnected ${provider}`, 'Removed local token');
   return publicAccounts(userAccounts(accounts));
 });
+
+function extractCandidateFromEmail(email) {
+  const haystack = `${email.from} ${email.subject} ${email.snippet}`.toLowerCase();
+  const keywords = ['linkedin', 'application', 'applied', 'candidate', 'resume', 'cv', 'interview', 'hiring', 'developer', 'engineer', 'designer'];
+  if (!keywords.some(k => haystack.includes(k))) return null;
+  const emailMatch = email.from.match(/<([^>]+)>/) || email.from.match(/([^\s<>]+@[^\s<>]+)/);
+  const parsedEmail = emailMatch ? emailMatch[1].trim() : '';
+  const rawName = email.from.replace(/<[^>]+>/, '').replace(/"/g, '').trim();
+  const name = rawName && !rawName.includes('@') ? rawName : (parsedEmail.split('@')[0] || 'Candidate');
+  return {
+    id: `gm-${email.id}`,
+    name,
+    email: parsedEmail,
+    role: email.subject.replace(/^(re:|fwd:)\s*/i, '').slice(0, 60) || 'Applicant',
+    source: 'gmail-detected',
+    date: email.date,
+    snippet: email.snippet
+  };
+}
+
 ipcMain.handle('sync-gmail', async () => {
   const accounts = readAccounts();
   const saved = userAccounts(accounts).gmail;
   if (!saved) throw new Error('Connect Gmail from Profile first.');
   const token = await refreshProviderToken('gmail', saved);
-  const list = await apiJson('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=6&labelIds=INBOX', token);
+  const list = await apiJson('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10&labelIds=INBOX', token);
   const emails = await Promise.all((list.messages || []).map(async message => {
     const item = await apiJson(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(message.id)}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`, token);
     const headers = Object.fromEntries((item.payload?.headers || []).map(header => [header.name.toLowerCase(), header.value]));
     return { id: item.id, snippet: item.snippet || '', subject: headers.subject || '(No subject)', from: headers.from || 'Unknown sender', date: headers.date || '', unread: (item.labelIds || []).includes('UNREAD') };
   }));
-  const localUserId = String(currentUser.id);
+  const detectedCandidates = emails.map(extractCandidateFromEmail).filter(Boolean);
   saved.syncedAt = new Date().toISOString();
   writeAccounts(accounts);
-  return { emails, unreadCount: emails.filter(email => email.unread).length, syncedAt: saved.syncedAt };
+  return { emails, detectedCandidates, unreadCount: emails.filter(email => email.unread).length, syncedAt: saved.syncedAt };
+});
+
+ipcMain.handle('get-activity-logs', async () => {
+  try {
+    const req = new sql.Request();
+    const res = await req.query('SELECT TOP 30 LogID, Username, Category, ActionTitle, Details, CreatedAt FROM ActivityLogs ORDER BY CreatedAt DESC, LogID DESC');
+    return res.recordset || [];
+  } catch {
+    return [];
+  }
+});
+
+ipcMain.handle('log-activity', async (_event, { category, title, details }) => {
+  await recordActivity(category, title, details);
+  return { logged: true };
+});
+
+ipcMain.handle('get-team-users', async () => {
+  try {
+    const req = new sql.Request();
+    const res = await req.query('SELECT UserID, Username, Role, CreatedAt FROM Users ORDER BY UserID ASC');
+    return res.recordset || [];
+  } catch {
+    return [];
+  }
 });
 
 function getWorkspaceStatePath() {

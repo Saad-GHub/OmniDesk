@@ -30,15 +30,17 @@
         <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
         <span class="nav-badge" id="nav-badge-slack" hidden>0</span>
       </button>
-      <div class="nav-divider"></div>
-      <button class="nav-btn" data-tab="profile" aria-label="Profile and settings" title="Profile and settings">
-        <i data-lucide="settings"></i>
-      </button>
     </nav>
 
     <div class="sidebar-footer">
-      <div class="status-indicator" title="Local database synced" aria-label="Local database synced">
-        <span class="dot"></span>
+      <button class="nav-btn" data-tab="audit" aria-label="Audit Log and Team" title="Audit Log &amp; Team">
+        <i data-lucide="shield-check"></i>
+      </button>
+      <button class="nav-btn" data-tab="profile" aria-label="Profile and settings" title="Profile and settings">
+        <i data-lucide="settings"></i>
+      </button>
+      <div class="status-indicator connected" id="db-status-indicator" title="Database connected" aria-label="Database connected">
+        <i data-lucide="cloud" class="cloud-status"></i>
         <span class="status-text">Local DB Synced</span>
       </div>
     </div>
@@ -53,6 +55,13 @@
         <div id="global-search-results" class="search-results-dropdown" hidden></div>
       </div>
       <div class="header-actions">
+        <button class="kbd-trigger" id="btn-command-palette" title="Open Command Palette (Ctrl+K)">
+          <i data-lucide="command"></i>
+          <span>Ctrl+K</span>
+        </button>
+        <button class="icon-btn" id="btn-sync-all" aria-label="Sync all connected accounts" title="Sync All Connected Accounts">
+          <i data-lucide="refresh-cw"></i>
+        </button>
         <button class="icon-btn" id="btn-theme-toggle" aria-label="Toggle light or dark theme" title="Switch Light / Dark Mode">
           <i data-lucide="sun" id="theme-toggle-icon"></i>
         </button>
@@ -138,10 +147,55 @@
         </div>
       </div>
 
+      <div class="dashboard-split section-spacer-bottom">
+        <div class="card">
+          <div class="card-head-row">
+            <h3>ClickUp Sprint Analytics</h3>
+            <span class="muted-text" id="chart-sprint-summary">Live task breakdown</span>
+          </div>
+          <div class="chart-donut-wrap">
+            <svg class="donut-svg" viewBox="0 0 120 120" id="chart-sprint-donut" aria-label="Sprint status chart">
+              <circle class="donut-track" cx="60" cy="60" r="46"></circle>
+              <circle class="donut-seg seg-done" cx="60" cy="60" r="46" id="seg-done"></circle>
+              <circle class="donut-seg seg-progress" cx="60" cy="60" r="46" id="seg-progress"></circle>
+              <circle class="donut-seg seg-todo" cx="60" cy="60" r="46" id="seg-todo"></circle>
+              <text x="60" y="57" text-anchor="middle" class="donut-center-val" id="donut-center-pct">0%</text>
+              <text x="60" y="72" text-anchor="middle" class="donut-center-lbl">Done</text>
+            </svg>
+            <div class="chart-legend">
+              <div class="legend-item"><span class="legend-dot dot-todo"></span><span>To Do</span><strong id="leg-todo">0</strong></div>
+              <div class="legend-item"><span class="legend-dot dot-progress"></span><span>In Progress</span><strong id="leg-progress">0</strong></div>
+              <div class="legend-item"><span class="legend-dot dot-done"></span><span>Completed</span><strong id="leg-done">0</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <h3>Onboarding Funnel &amp; Velocity</h3>
+            <span class="pill" id="home-role-pill">Role: Employee</span>
+          </div>
+          <div class="funnel-bars" id="chart-hiring-funnel">
+            <div class="funnel-row">
+              <div class="funnel-meta"><span>Gmail Candidates Detected</span><strong id="fun-detected">0</strong></div>
+              <div class="progress-track"><div class="progress-fill fill-linkedin" id="bar-detected" style="width: 0%"></div></div>
+            </div>
+            <div class="funnel-row">
+              <div class="funnel-meta"><span>Assigned to ClickUp</span><strong id="fun-clickup">0</strong></div>
+              <div class="progress-track"><div class="progress-fill fill-clickup" id="bar-clickup" style="width: 0%"></div></div>
+            </div>
+            <div class="funnel-row">
+              <div class="funnel-meta"><span>Provisioned in Slack</span><strong id="fun-slack">0</strong></div>
+              <div class="progress-track"><div class="progress-fill fill-slack" id="bar-slack" style="width: 0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="dashboard-split">
         <div class="card">
           <div class="card-head-row">
-            <h3>Hired Workers &amp; Pipeline Log</h3>
+            <h3>Hired Workers &amp; Onboarding Checklists</h3>
             <span class="muted-text" id="home-workers-total">0 onboarded</span>
           </div>
           <div id="home-pipeline-log" class="stack-list"></div>
@@ -150,7 +204,10 @@
         <div class="card">
           <div class="card-head-row">
             <h3>App Notifications</h3>
-            <button class="btn-text" id="btn-mark-all-read">Mark all read</button>
+            <div class="sub-row-actions">
+              <button class="btn-text" id="btn-mark-all-read">Mark all read</button>
+              <button class="btn-text" id="btn-clear-notifs">Clear</button>
+            </div>
           </div>
           <div class="filter-pills" id="home-notif-filters">
             <button class="filter-pill active" data-app="all">All</button>
@@ -211,6 +268,14 @@
 
       <div class="card section-spacer">
         <div class="card-head-row">
+          <h3>Gmail Auto-Detected Candidates</h3>
+          <span class="muted-text">Real hiring &amp; LinkedIn emails scanned from your Gmail inbox</span>
+        </div>
+        <div id="gmail-detected-candidates-list" class="stack-list"></div>
+      </div>
+
+      <div class="card section-spacer">
+        <div class="card-head-row">
           <h3>LinkedIn Notifications</h3>
           <span class="muted-text">Hiring &amp; message alerts</span>
         </div>
@@ -244,6 +309,8 @@
         <div class="card stat-card"><div class="stat-top"><h4>Completed</h4><i data-lucide="check-check" class="stat-lucide"></i></div><div class="stat-value status-done" id="cu-stat-completed">0</div><p>Delivered milestones</p></div>
       </div>
 
+      <div id="clickup-projects-chips" class="chip-row"></div>
+
       <div class="card">
         <div class="card-head-row">
           <h3>Projects &amp; Tasks</h3>
@@ -275,6 +342,10 @@
         </div>
         <div class="header-actions">
           <span class="pill" id="slack-workspace-pill">Workspace status</span>
+          <button class="btn-secondary btn-icon-text" id="btn-sync-slack">
+            <i data-lucide="refresh-cw"></i>
+            <span>Sync Slack</span>
+          </button>
           <button class="btn-primary btn-icon-text" id="btn-new-channel">
             <i data-lucide="hash"></i>
             <span>Create Channel</span>
@@ -305,6 +376,38 @@
             <span class="muted-text">Channel &amp; onboarding alerts</span>
           </div>
           <div id="slack-notifications-list" class="stack-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4.5: AUDIT LOG & TEAM (RBAC) -->
+    <section id="tab-audit" class="tab-pane">
+      <div class="pane-header pane-header-row">
+        <div>
+          <h1>Activity Audit Log &amp; Team Roles</h1>
+          <p>SQL Server-backed workspace activity trail and role-based access overview</p>
+        </div>
+        <button class="btn-secondary btn-icon-text" id="btn-refresh-audit">
+          <i data-lucide="refresh-cw"></i>
+          <span>Refresh Logs</span>
+        </button>
+      </div>
+
+      <div class="dashboard-split">
+        <div class="card">
+          <div class="card-head-row">
+            <h3>SQL Server Audit Trail</h3>
+            <span class="muted-text" id="audit-count-meta">0 events</span>
+          </div>
+          <div id="audit-logs-list" class="stack-list"></div>
+        </div>
+
+        <div class="card" id="team-rbac-card">
+          <div class="card-head-row">
+            <h3>Team Members &amp; Roles</h3>
+            <span class="pill pill-live" id="rbac-access-pill">Admin View</span>
+          </div>
+          <div id="team-users-list" class="stack-list"></div>
         </div>
       </div>
     </section>
@@ -643,6 +746,18 @@
           <button type="submit" class="btn-primary">Provision Channel</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Command Palette (Ctrl+K) -->
+  <div id="command-palette-modal" class="modal-backdrop" hidden>
+    <div class="modal-card command-card">
+      <div class="command-search-row">
+        <i data-lucide="command"></i>
+        <input type="text" id="command-palette-input" placeholder="Type a command (e.g. Quick Onboard, Light Mode, Sync, ClickUp)...">
+        <span class="muted-text">ESC</span>
+      </div>
+      <div id="command-palette-list" class="stack-list"></div>
     </div>
   </div>
 

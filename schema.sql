@@ -29,3 +29,17 @@ BEGIN
     VALUES ('saad_admin', 'workspace2026', 'Admin');
 END
 GO
+
+IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ActivityLogs' AND xtype='U')
+BEGIN
+    CREATE TABLE ActivityLogs (
+        LogID INT IDENTITY(1,1) PRIMARY KEY,
+        UserID INT NULL,
+        Username VARCHAR(50) NULL,
+        Category VARCHAR(30) NOT NULL,
+        ActionTitle VARCHAR(150) NOT NULL,
+        Details NVARCHAR(500) NULL,
+        CreatedAt DATETIME DEFAULT GETDATE()
+    );
+END
+GO
