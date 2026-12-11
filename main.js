@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
+const auth = require('./auth');
 
 loadEnvFile();
 
@@ -12,33 +13,49 @@ let currentUser = null;
 const activeOAuthWindows = new Set();
 
 function loadEnvFile() {
-  try {
-    const envPath = path.join(__dirname, '.env');
-    if (!fs.existsSync(envPath)) return;
-    for (const line of fs.readFileSync(envPath, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
-      const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-      if (match && !match[1].startsWith('#') && !process.env[match[1]]) {
-        process.env[match[1]] = match[2].replace(/^(["'])(.*)\1$/, '$2');
+  // Project folder first (development), then the per-user app data folder
+  // (installed builds, where the app folder is read-only and has no .env).
+  const candidates = [path.join(__dirname, '.env')];
+  try { candidates.push(path.join(app.getPath('userData'), '.env')); } catch {}
+  for (const envPath of candidates) {
+    try {
+      if (!fs.existsSync(envPath)) continue;
+      for (const line of fs.readFileSync(envPath, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/)) {
+        const match = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
+        if (match && !match[1].startsWith('#') && !process.env[match[1]]) {
+          process.env[match[1]] = match[2].replace(/^(["'])(.*)\1$/, '$2');
+        }
       }
+    } catch (error) {
+      console.error('Could not read .env:', error.message);
     }
-  } catch (error) {
-    console.error('Could not read .env:', error.message);
   }
 }
 
 // Database Configuration
+// Values come from .env (see .env.example): DB_USER, DB_PASSWORD, DB_SERVER, DB_NAME.
 const dbConfig = {
-  user: 'sa', 
-  password: 'ssms1234', 
-  server: 'localhost', 
-  database: 'OmniDeskDB',
+  user: process.env.DB_USER || 'sa',
+  password: process.env.DB_PASSWORD || '',
+  server: process.env.DB_SERVER || 'localhost',
+  database: process.env.DB_NAME || 'OmniDeskDB',
   options: {
-    encrypt: false, 
-    trustServerCertificate: true 
+    encrypt: process.env.DB_ENCRYPT === 'true',
+    trustServerCertificate: process.env.DB_TRUST_SERVER_CERTIFICATE !== 'false'
   }
 };
+if (!process.env.DB_PASSWORD) {
+  console.warn('⚠️  DB_PASSWORD is not set in .env — SQL Server login will likely fail.');
+}
 
-async function connectDB() {
+let dbReady = null;
+
+function connectDB() {
+  dbReady = dbReady || connectDBOnce();
+  return dbReady;
+}
+
+async function connectDBOnce() {
   try {
     await sql.connect(dbConfig);
     await sql.query(`
@@ -56,8 +73,50 @@ async function connectDB() {
       END
     `);
     console.log('✅ Microsoft SQL Server Connected Successfully');
+    return true;
   } catch (err) {
     console.error('❌ Database Connection Failed:', err.message);
+    return false;
+  }
+}
+
+// --- "Remember me" session (encrypted with Windows safeStorage) ---
+function getSessionPath() {
+  return path.join(app.getPath('userData'), 'session.dat');
+}
+
+function saveSession(user) {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return;
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(getSessionPath(), safeStorage.encryptString(JSON.stringify({ id: user.id, username: user.username })));
+  } catch (error) {
+    console.error('Could not save session:', error.message);
+  }
+}
+
+function clearSession() {
+  try { fs.rmSync(getSessionPath(), { force: true }); } catch {}
+}
+
+async function restoreSession() {
+  try {
+    if (!fs.existsSync(getSessionPath()) || !safeStorage.isEncryptionAvailable()) return false;
+    const saved = JSON.parse(safeStorage.decryptString(fs.readFileSync(getSessionPath())));
+    if (!(await connectDB())) return false;
+    const request = new sql.Request();
+    request.input('userId', sql.Int, saved.id);
+    request.input('username', sql.VarChar, saved.username);
+    const result = await request.query('SELECT UserID, Username, Role FROM Users WHERE UserID = @userId AND Username = @username');
+    if (!result.recordset.length) { clearSession(); return false; }
+    const row = result.recordset[0];
+    currentUser = { id: row.UserID, username: row.Username, role: row.Role || 'Employee' };
+    await recordActivity('auth', 'Session restored', `Role: ${currentUser.role}`);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadFile('index.html');
+    return true;
+  } catch {
+    clearSession();
+    return false;
   }
 }
 
@@ -98,6 +157,7 @@ if (process.platform === 'win32') {
 app.whenReady().then(() => {
   connectDB();
   createWindow();
+  restoreSession();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
@@ -112,16 +172,28 @@ ipcMain.on('attempt-login', async (event, credentials) => {
   try {
     const request = new sql.Request();
     request.input('userParam', sql.VarChar, credentials.username);
-    request.input('passParam', sql.VarChar, credentials.password);
-    
-    const result = await request.query('SELECT * FROM Users WHERE Username = @userParam AND PasswordHash = @passParam');
+    const result = await request.query('SELECT * FROM Users WHERE Username = @userParam');
+    const row = result.recordset[0];
+    const check = row ? await auth.verifyPassword(String(credentials.password || ''), row.PasswordHash) : { valid: false };
 
-    if (result.recordset.length > 0) {
+    if (check.valid) {
       currentUser = {
-        id: result.recordset[0].UserID,
-        username: result.recordset[0].Username,
-        role: result.recordset[0].Role || 'Employee'
+        id: row.UserID,
+        username: row.Username,
+        role: row.Role || 'Employee'
       };
+      if (check.needsUpgrade) {
+        // Legacy plaintext row: replace it with a bcrypt hash now that we know the password.
+        try {
+          const upgrade = new sql.Request();
+          upgrade.input('userId', sql.Int, row.UserID);
+          upgrade.input('hash', sql.VarChar, await auth.hashPassword(credentials.password));
+          await upgrade.query('UPDATE Users SET PasswordHash = @hash WHERE UserID = @userId');
+        } catch (error) {
+          console.error('Password hash upgrade failed:', error.message);
+        }
+      }
+      if (credentials.remember) saveSession(currentUser); else clearSession();
       await recordActivity('auth', 'Signed in to OmniDesk', `Role: ${currentUser.role}`);
       event.reply('login-response', { success: true });
       mainWindow.loadFile('index.html'); 
@@ -134,14 +206,20 @@ ipcMain.on('attempt-login', async (event, credentials) => {
 });
 
 ipcMain.on('attempt-signup', async (event, credentials) => {
+  const validationError = auth.validateUsername(credentials?.username) || auth.validatePassword(credentials?.password);
+  if (validationError) {
+    event.reply('signup-response', { success: false, error: validationError });
+    return;
+  }
   try {
     const request = new sql.Request();
     request.input('newUser', sql.VarChar, credentials.username);
-    request.input('newPass', sql.VarChar, credentials.password);
+    request.input('newPass', sql.VarChar, await auth.hashPassword(credentials.password));
     await request.query("INSERT INTO Users (Username, PasswordHash, Role) VALUES (@newUser, @newPass, 'Employee')");
     event.reply('signup-response', { success: true });
   } catch (err) {
-    event.reply('signup-response', { success: false, error: err.message });
+    const duplicate = /UNIQUE|duplicate/i.test(err.message);
+    event.reply('signup-response', { success: false, error: duplicate ? 'That username is already taken.' : 'Registration failed. Please try again.' });
   }
 });
 
@@ -150,20 +228,23 @@ const OAUTH_REDIRECT_URI = process.env.OAUTH_REDIRECT_URI || 'https://localhost/
 ipcMain.handle('change-password', async (_event, { currentPassword, newPassword }) => {
   if (!currentUser) throw new Error('Please sign in first.');
   if (!currentPassword || !newPassword) throw new Error('Both current and new passwords are required.');
+  const passwordError = auth.validatePassword(newPassword);
+  if (passwordError) throw new Error(passwordError);
   const checkReq = new sql.Request();
   checkReq.input('userId', sql.Int, currentUser.id);
-  checkReq.input('currentPass', sql.VarChar, currentPassword);
-  const found = await checkReq.query('SELECT UserID FROM Users WHERE UserID = @userId AND PasswordHash = @currentPass');
-  if (!found.recordset.length) throw new Error('Current password is incorrect.');
+  const found = await checkReq.query('SELECT PasswordHash FROM Users WHERE UserID = @userId');
+  const check = found.recordset.length ? await auth.verifyPassword(String(currentPassword), found.recordset[0].PasswordHash) : { valid: false };
+  if (!check.valid) throw new Error('Current password is incorrect.');
   const updateReq = new sql.Request();
   updateReq.input('userId', sql.Int, currentUser.id);
-  updateReq.input('newPass', sql.VarChar, newPassword);
+  updateReq.input('newPass', sql.VarChar, await auth.hashPassword(newPassword));
   await updateReq.query('UPDATE Users SET PasswordHash = @newPass WHERE UserID = @userId');
   return { updated: true };
 });
 
 ipcMain.handle('logout-user', async () => {
   currentUser = null;
+  clearSession();
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.loadFile('login.html');
   }

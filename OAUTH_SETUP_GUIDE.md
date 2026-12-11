@@ -42,21 +42,28 @@ Start with Google/Gmail. The desktop OAuth flow uses the system browser and a te
 
 Google classifies `gmail.readonly` as a restricted scope. A testing app can show an unverified-app warning, and Google says test-user authorizations for apps requesting scopes beyond basic profile/email can expire after seven days. Add yourself as a test user and reconnect if the test authorization expires. Public use requires Google's applicable verification. See [Gmail scope classifications](https://developers.google.com/workspace/gmail/api/auth/scopes) and [test audience behavior](https://support.google.com/cloud/answer/15549945?hl=en).
 
-## B. Set up Slack sign-in
+## B. Set up Slack (OAuth v2 + PKCE)
+
+OmniDesk uses Slack's standard **OAuth v2** flow (`https://slack.com/oauth/v2/authorize` → `oauth.v2.access`) with **PKCE (S256)** and a *user* token. It does **not** use the older "Sign in with Slack" OpenID Connect endpoints.
 
 1. Open [Slack API: Your Apps](https://api.slack.com/apps) and create an app in a development workspace you control.
-2. In **OAuth & Permissions**, enable **PKCE**. Slack treats this as a one-way setting; it cannot be disabled without contacting Slack Support. This lets a desktop app sign users in securely without embedding the app secret.
-3. In **OAuth & Permissions → Redirect URLs**, add this exact desktop callback and save it:
+2. In **OAuth & Permissions**, enable **PKCE**. Slack treats this as a one-way setting; it cannot be disabled without contacting Slack Support. This lets a desktop app complete the token exchange without embedding the app secret.
+3. In **OAuth & Permissions → Redirect URLs**, add this exact desktop callback (no trailing slash) and save it:
 
    ```text
    http://localhost:43821/omnidesk/oauth/callback
    ```
 
-4. Under **User Token Scopes**, add only the OpenID scopes `openid`, `profile`, and `email`. Leave **Bot Token Scopes** empty for this desktop sign-in app; Slack does not allow bot scopes with a localhost desktop redirect. OmniDesk uses Slack's user-centric OAuth endpoint, opens sign-in in your default browser, and completes the token exchange with PKCE.
-5. Copy the app's **Client ID** from **Basic Information** into `SLACK_CLIENT_ID` in `.env`. A Slack client secret is not used for this PKCE desktop flow.
-6. Restart OmniDesk, click **Connect** beside Slack, approve the sign-in in your normal browser, then return to OmniDesk.
+4. Under **User Token Scopes**, add:
+   - `users:read` and `users:read.email` — required; OmniDesk requests these and reads your profile with `users.info`.
+   - `channels:read` (and `groups:read` for private channels) — optional; needed for live channel listing in the Slack tab.
+   - `channels:write.invites` / `groups:write.invites` — optional; only if you want the hiring pipeline to invite people to channels.
 
-This connection displays the Slack profile identity. It does not read channel messages. Reading workspace content needs a separate Slack API permission setup and user consent; Slack treats Sign in with Slack scopes separately from API scopes. If Slack rejects the localhost redirect, the current local-only setup cannot complete that provider's callback; use a reachable HTTPS callback service or leave Slack as a demo-only integration.
+   Leave **Bot Token Scopes** empty. OmniDesk sends the scopes as a comma-separated `user_scope` parameter.
+5. Copy the app's **Client ID** from **Basic Information** into `SLACK_CLIENT_ID` in `.env`. `SLACK_CLIENT_SECRET` is optional for this PKCE flow.
+6. Restart OmniDesk, click **Connect** beside Slack, approve in your normal browser, then return to OmniDesk.
+
+If you add scopes later, disconnect and reconnect Slack in OmniDesk so the new token carries them. A `state` mismatch usually means two OmniDesk windows are running and fighting over port `43821`; close the extra one. Treat `main.js` as the source of truth if this guide and the code ever disagree.
 
 ## C. Set up LinkedIn sign-in
 
@@ -100,6 +107,10 @@ LINKEDIN_CLIENT_SECRET=
 CLICKUP_CLIENT_ID=
 CLICKUP_CLIENT_SECRET=
 OAUTH_REDIRECT_URI=https://localhost/omnidesk/oauth/callback
+DB_SERVER=localhost
+DB_NAME=OmniDeskDB
+DB_USER=sa
+DB_PASSWORD=
 ```
 
 Use real app IDs/secrets from your provider developer consoles. Never commit `.env`, paste app secrets into source control, or enter a personal account password into this file. `.env.example` is only a blank template.
@@ -107,6 +118,7 @@ Use real app IDs/secrets from your provider developer consoles. Never commit `.e
 ## If sign-in fails
 
 - **“App sign-in is not configured”**: put the missing *OmniDesk app* ID (and for LinkedIn/ClickUp, secret) in `.env`, save it, then restart the app. Slack uses PKCE and needs only its client ID.
+- **SQL Server login fails at startup**: set `DB_SERVER`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env` (see `.env.example`).
 - **`redirect_uri_mismatch` / invalid redirect**: make the provider console's redirect URI exactly match `http://localhost:43821/omnidesk/oauth/callback` for Slack and `https://localhost/omnidesk/oauth/callback` for LinkedIn and ClickUp. Google uses a Desktop client and the app's dynamic `127.0.0.1` callback instead.
 - **Google “access blocked” or unverified warning**: confirm your Google account is listed as a test user and that Gmail API is enabled. `gmail.readonly` is a restricted scope, so a test warning is expected before app verification.
 - **Google permission expires**: in Testing, reconnect the test account when the authorization expires (Google documents a seven-day expiration for test-user authorizations using non-basic scopes).
@@ -115,6 +127,6 @@ Use real app IDs/secrets from your provider developer consoles. Never commit `.e
 ## Security and demo limits
 
 - OmniDesk requests Gmail **read-only** access. It shows only a small set of recent inbox message metadata/snippets; it does not send or delete email.
-- Slack and LinkedIn currently show account identity only. ClickUp shows the authorized user identity.
+- LinkedIn shows account identity only. Slack shows your identity and, with the optional scopes above, workspace members and channels. ClickUp syncs workspaces, lists and tasks.
 - Do not ship an Electron installer with provider client secrets embedded in it. Slack's PKCE desktop flow does not use its client secret. For a public/team production release, put secret-bearing OAuth exchanges behind a backend. For a private class demo, keep any required app credentials in your local ignored `.env` file.
 - Removing an integration from OmniDesk clears its saved local token. Also revoke OmniDesk from the provider's account/app security page if you want to cancel the provider-side grant.

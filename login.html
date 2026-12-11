@@ -2,158 +2,239 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>OmniDesk - Access</title>
   <link rel="stylesheet" href="styles.css">
   <style>
-    body {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      background-color: var(--color-forest);
+    body { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(420px, 1fr); background: var(--bg); overflow: auto; }
+
+    /* ---------- Left: brand showcase ---------- */
+    .auth-hero {
+      position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+      padding: 44px 52px; border-right: 1px solid var(--stroke);
+      background:
+        radial-gradient(620px 420px at 15% 10%, color-mix(in oklab, var(--accent-blue) 26%, transparent), transparent 70%),
+        radial-gradient(560px 420px at 90% 95%, color-mix(in oklab, var(--accent-rose) 22%, transparent), transparent 70%),
+        var(--panel);
     }
-    .auth-box {
-      background-color: var(--panel);
-      padding: 40px;
-      border: 1px solid var(--stroke);
-      border-radius: 16px;
-      width: 380px;
-      text-align: center;
-      box-shadow: 0 24px 80px rgba(0,0,0,0.22);
+    .auth-hero::before {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background-image: linear-gradient(color-mix(in oklab, var(--text) 6%, transparent) 1px, transparent 1px),
+                        linear-gradient(90deg, color-mix(in oklab, var(--text) 6%, transparent) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(ellipse at 40% 40%, #000 20%, transparent 75%);
     }
-    .auth-box h2 { color: var(--text); margin-bottom: 5px; }
-    .auth-box p { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
-    input {
-      width: 100%;
-      padding: 10px;
-      margin-bottom: 15px;
-      border: 1px solid var(--stroke);
-      border-radius: 8px;
-      background-color: var(--bg);
-      color: var(--text);
+    .auth-hero > * { position: relative; }
+    .hero-brand { display: flex; align-items: center; gap: 12px; font-weight: 650; font-size: 17px; letter-spacing: -.02em; }
+    .hero-brand .brand-mark { width: 40px; height: 40px; border-radius: 12px; }
+    .hero-brand .brand-mark img { width: 26px; height: 26px; }
+    .hero-brand small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+
+    .hero-copy { max-width: 520px; }
+    .hero-eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 8px; border-radius: 999px; font-size: 12px; font-weight: 550;
+      color: var(--text-2); background: color-mix(in oklab, var(--panel-raised) 80%, transparent); border: 1px solid var(--stroke-strong);
+      backdrop-filter: blur(6px); margin-bottom: 22px;
     }
-    input::placeholder { color: #777780; }
-    .auth-mark { width: 48px; height: 48px; margin: 0 auto 14px; }
+    .hero-eyebrow svg { width: 14px; height: 14px; color: var(--accent-rose); }
+    .hero-copy h1 { font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1.06; letter-spacing: -.045em; font-weight: 650; }
+    .hero-copy h1 em {
+      font-style: normal; background: linear-gradient(90deg, var(--accent-blue), var(--accent-rose));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero-copy p { margin-top: 16px; color: var(--muted); font-size: 15px; max-width: 440px; }
+
+    .hero-flow { display: flex; align-items: center; gap: 10px; margin-top: 34px; flex-wrap: wrap; }
+    .flow-node {
+      display: flex; align-items: center; gap: 9px; padding: 9px 13px 9px 9px; border-radius: 12px; font-size: 13px; font-weight: 550;
+      background: color-mix(in oklab, var(--panel-raised) 85%, transparent); border: 1px solid var(--stroke-strong);
+      box-shadow: var(--shadow-md), var(--highlight); backdrop-filter: blur(6px);
+    }
+    .flow-node .brand-svg { width: 26px; height: 26px; padding: 4px; border-radius: 8px; background: var(--panel); border: 1px solid var(--stroke); }
+    .flow-arrow { color: var(--faint); width: 16px; height: 16px; }
+
+    .hero-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .hero-feature { padding: 14px; border-radius: 12px; border: 1px solid var(--stroke); background: color-mix(in oklab, var(--panel-raised) 70%, transparent); backdrop-filter: blur(6px); }
+    .hero-feature svg { width: 18px; height: 18px; color: var(--accent-blue); margin-bottom: 10px; }
+    .hero-feature strong { display: block; font-size: 13px; font-weight: 600; }
+    .hero-feature span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+
+    /* ---------- Right: form ---------- */
+    .auth-side { display: grid; place-items: center; padding: 40px 28px; position: relative; }
+    .auth-theme { position: absolute; top: 20px; right: 20px; }
+    .auth-box { width: min(380px, 100%); animation: omnidesk-fade-up .4s var(--ease); }
+    .auth-mark { width: 48px; height: 48px; margin-bottom: 22px; display: none; }
     .auth-mark img { width: 100%; height: 100%; object-fit: contain; }
-    .btn-primary { width: 100%; margin-bottom: 10px; }
-    .toggle-link {
-      color: var(--accent-rose);
-      font-size: 0.85rem;
-      cursor: pointer;
-      text-decoration: underline;
+    .auth-box h2 { font-size: 26px; font-weight: 650; letter-spacing: -.035em; color: var(--text); }
+    .auth-box .auth-sub { color: var(--muted); font-size: 14px; margin: 6px 0 28px; }
+
+    .field { display: grid; gap: 7px; margin-bottom: 16px; }
+    .field > span { font-size: 12.5px; font-weight: 550; color: var(--text-2); }
+    .input-wrap { position: relative; }
+    .input-wrap > svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--faint); pointer-events: none; transition: color .15s var(--ease); }
+    .input-wrap:focus-within > svg { color: var(--accent-blue); }
+    .auth-box input {
+      width: 100%; height: 44px; padding: 0 44px 0 40px; border-radius: var(--radius); border: 1px solid var(--stroke-strong);
+      background: var(--panel); color: var(--text); font-size: 14px; outline: none; box-shadow: var(--shadow-sm);
+      transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
     }
-    .error-msg { color: var(--accent-rose); font-size: 0.85rem; margin-top: 10px; display: none; }
-    .success-msg { color: #7ce0ae; font-size: 0.85rem; margin-top: 10px; display: none; font-weight: bold; }
-    
+    .auth-box input::placeholder { color: var(--faint); }
+    .auth-box input:hover { border-color: color-mix(in oklab, var(--text) 22%, var(--stroke-strong)); }
+    .auth-box input:focus { border-color: color-mix(in oklab, var(--accent-blue) 70%, transparent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent-blue) 16%, transparent); }
+    .peek-btn {
+      position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 32px; height: 32px; display: grid; place-items: center;
+      border: none; border-radius: 8px; background: transparent; color: var(--faint); cursor: pointer; transition: .15s var(--ease);
+    }
+    .peek-btn:hover { color: var(--text); background: var(--panel-hover); }
+    .peek-btn svg { width: 16px; height: 16px; }
+
+    .btn-primary { width: 100%; height: 44px; font-size: 14px; margin-top: 6px; }
+    .auth-divider { display: flex; align-items: center; gap: 12px; margin: 22px 0 16px; color: var(--faint); font-size: 12px; }
+    .auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--stroke); }
+    .toggle-link {
+      display: block; text-align: center; color: var(--muted); font-size: 13.5px; cursor: pointer; padding: 10px; border-radius: var(--radius);
+      border: 1px solid var(--stroke); background: var(--panel); transition: .15s var(--ease);
+    }
+    .toggle-link b { color: var(--accent-rose); font-weight: 600; }
+    .toggle-link:hover { border-color: var(--stroke-strong); background: var(--panel-hover); color: var(--text); }
+
+    .error-msg, .success-msg {
+      display: none; align-items: center; gap: 8px; font-size: 13px; margin-top: 14px; padding: 10px 12px; border-radius: var(--radius);
+      animation: omnidesk-fade-up .2s var(--ease);
+    }
+    .error-msg { color: var(--danger); background: color-mix(in oklab, var(--danger) 10%, transparent); border: 1px solid color-mix(in oklab, var(--danger) 28%, transparent); }
+    .success-msg { color: var(--success); background: color-mix(in oklab, var(--success) 10%, transparent); border: 1px solid color-mix(in oklab, var(--success) 28%, transparent); font-weight: 550; }
+    .error-msg[style*="block"], .success-msg[style*="block"] { display: flex !important; }
+    .error-msg svg, .success-msg svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+    .auth-foot { margin-top: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--faint); font-size: 12px; }
+    .auth-foot svg { width: 13px; height: 13px; }
+
+    .remember-row { display: flex; align-items: center; gap: 9px; margin: 2px 0 14px; font-size: 13px; color: var(--text-2); cursor: pointer; user-select: none; }
+    .remember-row input { width: 16px; height: 16px; padding: 0; box-shadow: none; accent-color: var(--accent-rose); cursor: pointer; }
+    .strength { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 4px; }
+    .strength i { height: 4px; border-radius: 99px; background: var(--stroke-strong); transition: background .2s var(--ease); }
+    .strength[data-score="1"] i:nth-child(-n+1) { background: var(--danger); }
+    .strength[data-score="2"] i:nth-child(-n+2) { background: var(--warning); }
+    .strength[data-score="3"] i:nth-child(-n+3) { background: var(--info); }
+    .strength[data-score="4"] i { background: var(--success); }
+    .field-hint { font-size: 12px; color: var(--muted); }
+    .field-hint.bad { color: var(--danger); }
+
     /* Hide signup form initially */
     #signup-form { display: none; }
+
+    @media (max-width: 960px) {
+      body { grid-template-columns: 1fr; }
+      .auth-hero { display: none; }
+      .auth-mark { display: block; }
+    }
   </style>
 </head>
 <body>
 
-  <div class="auth-box">
-    <div class="auth-mark" role="img" aria-label="OmniDesk logo"><img src="omnidesk-logo.png" alt=""></div>
-    <h2>OmniDesk</h2>
-    <p>Devcubix Workspace Access</p>
-    
-    <!-- LOGIN FORM -->
-    <div id="login-form">
-      <input type="text" id="login-username" placeholder="Username">
-      <input type="password" id="login-password" placeholder="Password">
-      <button class="btn-primary" id="btn-login">Secure Login</button>
-      <div class="error-msg" id="login-error">Invalid credentials. Please try again.</div>
-      <p class="toggle-link" id="show-signup">New team member? Create an account</p>
+  <!-- Brand showcase -->
+  <section class="auth-hero" aria-hidden="true">
+    <div class="hero-brand">
+      <div class="brand-mark"><img src="omnidesk-logo.png" alt=""></div>
+      <div>OmniDesk<small>by Devcubix</small></div>
     </div>
 
-    <!-- SIGN UP FORM -->
-    <div id="signup-form">
-      <input type="text" id="signup-username" placeholder="Choose a Username">
-      <input type="password" id="signup-password" placeholder="Create a Password">
-      <button class="btn-primary" id="btn-signup">Register Account</button>
-      <div class="error-msg" id="signup-error">Registration failed. Username may exist.</div>
-      <div class="success-msg" id="signup-success">Account created! You can now log in.</div>
-      <p class="toggle-link" id="show-login">Back to Login</p>
+    <div class="hero-copy">
+      <span class="hero-eyebrow"><i data-lucide="sparkles"></i> Unified hiring &amp; onboarding workspace</span>
+      <h1>Your whole team stack, <em>one desk.</em></h1>
+      <p>Hire from LinkedIn, plan in ClickUp, onboard in Slack and keep an eye on Gmail — without switching tabs.</p>
+
+      <div class="hero-flow">
+        <div class="flow-node">
+          <svg class="brand-svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg>
+          Hire
+        </div>
+        <i data-lucide="arrow-right" class="flow-arrow"></i>
+        <div class="flow-node">
+          <svg class="brand-svg" viewBox="0 0 24 24"><defs><linearGradient id="lg-cu-t" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="lg-cu-b" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#lg-cu-t)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#lg-cu-b)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg>
+          Assign
+        </div>
+        <i data-lucide="arrow-right" class="flow-arrow"></i>
+        <div class="flow-node">
+          <svg class="brand-svg" viewBox="0 0 24 24"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
+          Onboard
+        </div>
+      </div>
     </div>
-  </div>
 
-  <script>
-    const { ipcRenderer } = require('electron');
-    document.documentElement.setAttribute('data-theme', localStorage.getItem('omnidesk-theme') || 'dark');
+    <div class="hero-features">
+      <div class="hero-feature"><i data-lucide="workflow"></i><strong>One-click pipeline</strong><span>Candidate to channel in seconds</span></div>
+      <div class="hero-feature"><i data-lucide="shield-check"></i><strong>Audit trail</strong><span>Every action logged in SQL</span></div>
+      <div class="hero-feature"><i data-lucide="lock-keyhole"></i><strong>Encrypted tokens</strong><span>OAuth secured on device</span></div>
+    </div>
+  </section>
 
-    // UI Toggles
-    const loginForm = document.getElementById('login-form');
-    const signupForm = document.getElementById('signup-form');
-    
-    document.getElementById('show-signup').addEventListener('click', () => {
-      loginForm.style.display = 'none';
-      signupForm.style.display = 'block';
-      document.getElementById('signup-username').focus();
-    });
+  <!-- Auth form -->
+  <section class="auth-side">
+    <button class="icon-btn auth-theme" id="auth-theme-toggle" type="button" aria-label="Toggle light or dark theme" title="Switch theme"></button>
 
-    document.getElementById('show-login').addEventListener('click', () => {
-      signupForm.style.display = 'none';
-      loginForm.style.display = 'block';
-      document.getElementById('login-username').focus();
-    });
+    <div class="auth-box">
+      <div class="auth-mark" role="img" aria-label="OmniDesk logo"><img src="omnidesk-logo.png" alt=""></div>
 
-    // Enter-key navigation: Username -> Password -> Submit
-    const loginUserInput = document.getElementById('login-username');
-    const loginPassInput = document.getElementById('login-password');
-    const signupUserInput = document.getElementById('signup-username');
-    const signupPassInput = document.getElementById('signup-password');
-    loginUserInput.focus();
-    loginUserInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); loginPassInput.focus(); }
-    });
-    loginPassInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-login').click(); }
-    });
-    signupUserInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); signupPassInput.focus(); }
-    });
-    signupPassInput.addEventListener('keydown', e => {
-      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-signup').click(); }
-    });
+      <!-- LOGIN FORM -->
+      <div id="login-form">
+        <h2>Welcome back</h2>
+        <p class="auth-sub">Sign in to your Devcubix workspace.</p>
+        <label class="field">
+          <span>Username</span>
+          <div class="input-wrap">
+            <i data-lucide="user-round"></i>
+            <input type="text" id="login-username" placeholder="Enter your username" autocomplete="username">
+          </div>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <div class="input-wrap">
+            <i data-lucide="lock"></i>
+            <input type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password">
+            <button type="button" class="peek-btn" data-peek="login-password" aria-label="Show password"><i data-lucide="eye"></i></button>
+          </div>
+        </label>
+        <label class="remember-row"><input type="checkbox" id="login-remember"> <span>Keep me signed in on this PC</span></label>
+        <button class="btn-primary" id="btn-login">Secure Login</button>
+        <div class="error-msg" id="login-error"><i data-lucide="circle-alert"></i><span>Invalid credentials. Please try again.</span></div>
+        <div class="auth-divider">New to OmniDesk?</div>
+        <p class="toggle-link" id="show-signup">New team member? <b>Create an account</b></p>
+      </div>
 
-    // --- Login Logic ---
-    document.getElementById('btn-login').addEventListener('click', () => {
-      const user = document.getElementById('login-username').value;
-      const pass = document.getElementById('login-password').value;
-      document.getElementById('btn-login').innerText = 'Authenticating...';
-      ipcRenderer.send('attempt-login', { username: user, password: pass });
-    });
+      <!-- SIGN UP FORM -->
+      <div id="signup-form">
+        <h2>Create your account</h2>
+        <p class="auth-sub">Join the Devcubix workspace in a few seconds.</p>
+        <label class="field">
+          <span>Username</span>
+          <div class="input-wrap">
+            <i data-lucide="user-round-plus"></i>
+            <input type="text" id="signup-username" placeholder="Choose a username" autocomplete="username">
+          </div>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <div class="input-wrap">
+            <i data-lucide="key-round"></i>
+            <input type="password" id="signup-password" placeholder="Create a password" autocomplete="new-password">
+            <button type="button" class="peek-btn" data-peek="signup-password" aria-label="Show password"><i data-lucide="eye"></i></button>
+          </div>
+          <div class="strength" id="signup-strength" data-score="0"><i></i><i></i><i></i><i></i></div>
+          <small class="field-hint" id="signup-hint">At least 8 characters, with a letter and a number.</small>
+        </label>
+        <button class="btn-primary" id="btn-signup">Register Account</button>
+        <div class="error-msg" id="signup-error"><i data-lucide="circle-alert"></i><span id="signup-error-text">Registration failed. Username may exist.</span></div>
+        <div class="success-msg" id="signup-success"><i data-lucide="circle-check"></i><span>Account created! You can now log in.</span></div>
+        <div class="auth-divider">Already a member?</div>
+        <p class="toggle-link" id="show-login"><b>Back to Login</b></p>
+      </div>
 
-    ipcRenderer.on('login-response', (event, response) => {
-      if (response.success) {
-        document.getElementById('btn-login').innerText = 'Loading...';
-      } else {
-        document.getElementById('btn-login').innerText = 'Secure Login';
-        document.getElementById('login-error').style.display = 'block';
-      }
-    });
+      <div class="auth-foot"><i data-lucide="shield-check"></i> Local workspace access · Devcubix</div>
+    </div>
+  </section>
 
-    // --- Sign Up Logic ---
-    document.getElementById('btn-signup').addEventListener('click', () => {
-      const user = document.getElementById('signup-username').value;
-      const pass = document.getElementById('signup-password').value;
-      
-      if (!user || !pass) return; // Prevent empty submissions
-
-      document.getElementById('btn-signup').innerText = 'Registering...';
-      ipcRenderer.send('attempt-signup', { username: user, password: pass });
-    });
-
-    ipcRenderer.on('signup-response', (event, response) => {
-      document.getElementById('btn-signup').innerText = 'Register Account';
-      if (response.success) {
-        document.getElementById('signup-error').style.display = 'none';
-        document.getElementById('signup-success').style.display = 'block';
-        document.getElementById('signup-username').value = '';
-        document.getElementById('signup-password').value = '';
-      } else {
-        document.getElementById('signup-success').style.display = 'none';
-        document.getElementById('signup-error').style.display = 'block';
-      }
-    });
-  </script>
+  <script src="login.js"></script>
 </body>
 </html>

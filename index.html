@@ -2,10 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>OmniDesk</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Brand logo sprite: every logo is defined once and reused with <use> -->
+  <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="logo-linkedin" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></symbol>
+    <symbol id="logo-clickup" viewBox="0 0 24 24"><defs><linearGradient id="cu-top" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></symbol>
+    <symbol id="logo-slack" viewBox="0 0 24 24"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></symbol>
+    <symbol id="logo-gmail" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.7-5.4 3.7-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2A9.8 9.8 0 0 0 2.2 12 9.8 9.8 0 0 0 12 21.8c5.6 0 9.4-3.9 9.4-9.5 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.3 7.5 6.5 9.8A5.9 5.9 0 0 1 12 6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2c-3.8 0-7.1 2.2-8.7 5.3Z"/><path fill="#FBBC05" d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.4c1.6 3.2 4.9 5.5 8.8 5.5Z"/><path fill="#4285F4" d="M21.4 12.3c0-.6-.1-1.2-.2-1.7H12v3.9h5.4c-.3 1.3-1 2.4-2 3.1l3 2.5c1.8-1.7 3-4.2 3-7.8Z"/></symbol>
+  </svg>
+
   <!-- Sidebar Navigation -->
   <aside class="sidebar">
     <div class="brand" aria-label="OmniDesk by Devcubix">
@@ -19,15 +28,15 @@
         <i data-lucide="layout-dashboard"></i>
       </button>
       <button class="nav-btn" data-tab="linkedin" aria-label="LinkedIn" title="LinkedIn">
-        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg>
+        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-linkedin"/></svg>
         <span class="nav-badge" id="nav-badge-linkedin" hidden>0</span>
       </button>
       <button class="nav-btn" data-tab="clickup" aria-label="ClickUp" title="ClickUp">
-        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-1" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-1" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-1)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-1)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg>
+        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-clickup"/></svg>
         <span class="nav-badge" id="nav-badge-clickup" hidden>0</span>
       </button>
       <button class="nav-btn" data-tab="slack" aria-label="Slack" title="Slack">
-        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
+        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-slack"/></svg>
         <span class="nav-badge" id="nav-badge-slack" hidden>0</span>
       </button>
     </nav>
@@ -100,7 +109,7 @@
         <div class="pipeline-track">
           <div class="step-card" id="pipe-step-linkedin">
             <span class="badge">
-              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg>
+              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-linkedin"/></svg>
             </span>
             <p><strong>1. Candidate Approved</strong></p>
             <small id="pipe-linkedin-sub">Select applicant or enter hire</small>
@@ -108,7 +117,7 @@
           <div class="connector"><i data-lucide="arrow-right"></i></div>
           <div class="step-card" id="pipe-step-clickup">
             <span class="badge">
-              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-2" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-2" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-2)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-2)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg>
+              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-clickup"/></svg>
             </span>
             <p><strong>2. Added to ClickUp</strong></p>
             <small id="pipe-clickup-sub">Assigned to live ClickUp task</small>
@@ -116,7 +125,7 @@
           <div class="connector"><i data-lucide="arrow-right"></i></div>
           <div class="step-card" id="pipe-step-slack">
             <span class="badge">
-              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
+              <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-slack"/></svg>
             </span>
             <p><strong>3. Added to Slack</strong></p>
             <small id="pipe-slack-sub">Added to Slack workspace channel</small>
@@ -126,22 +135,22 @@
 
       <div class="grid-4">
         <div class="card stat-card clickable-card" data-jump="linkedin">
-          <div class="stat-top"><h4>LinkedIn</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg></div>
+          <div class="stat-top"><h4>LinkedIn</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-linkedin"/></svg></div>
           <div class="stat-value" id="home-linkedin-count">0 hired</div>
           <p id="home-linkedin-state">Not connected</p>
         </div>
         <div class="card stat-card clickable-card" data-jump="clickup">
-          <div class="stat-top"><h4>ClickUp</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-3" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-3" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-3)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-3)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg></div>
+          <div class="stat-top"><h4>ClickUp</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-clickup"/></svg></div>
           <div class="stat-value" id="home-clickup-count">0 active</div>
           <p id="home-clickup-state">Not connected</p>
         </div>
         <div class="card stat-card clickable-card" data-jump="slack">
-          <div class="stat-top"><h4>Slack</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg></div>
+          <div class="stat-top"><h4>Slack</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-slack"/></svg></div>
           <div class="stat-value" id="home-slack-count">0 channels</div>
           <p id="home-slack-state">Not connected</p>
         </div>
         <div class="card stat-card clickable-card" data-jump="profile">
-          <div class="stat-top"><h4>Gmail Inbox</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.7-5.4 3.7-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2A9.8 9.8 0 0 0 2.2 12 9.8 9.8 0 0 0 12 21.8c5.6 0 9.4-3.9 9.4-9.5 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.3 7.5 6.5 9.8A5.9 5.9 0 0 1 12 6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2c-3.8 0-7.1 2.2-8.7 5.3Z"/><path fill="#FBBC05" d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.4c1.6 3.2 4.9 5.5 8.8 5.5Z"/><path fill="#4285F4" d="M21.4 12.3c0-.6-.1-1.2-.2-1.7H12v3.9h5.4c-.3 1.3-1 2.4-2 3.1l3 2.5c1.8-1.7 3-4.2 3-7.8Z"/></svg></div>
+          <div class="stat-top"><h4>Gmail Inbox</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-gmail"/></svg></div>
           <div class="stat-value" id="home-gmail-count">Sync</div>
           <p id="home-gmail-state">Not connected</p>
         </div>
@@ -427,11 +436,11 @@
               <small id="profile-username">Loading profile...</small>
             </div>
           </div>
-          <span class="settings-label">MENU</span>
-          <button class="settings-nav-btn active" data-settings="my-profile">My Profile</button>
-          <button class="settings-nav-btn" data-settings="connected-accounts">Connected Accounts</button>
-          <button class="settings-nav-btn" data-settings="notifications">Notifications</button>
-          <button class="settings-nav-btn" data-settings="security">Security</button>
+          <span class="settings-label">Settings</span>
+          <button class="settings-nav-btn active" data-settings="my-profile"><i data-lucide="user-round"></i><span>My Profile</span></button>
+          <button class="settings-nav-btn" data-settings="connected-accounts"><i data-lucide="plug-zap"></i><span>Connected Accounts</span></button>
+          <button class="settings-nav-btn" data-settings="notifications"><i data-lucide="bell"></i><span>Notifications</span></button>
+          <button class="settings-nav-btn" data-settings="security"><i data-lucide="shield"></i><span>Security</span></button>
           <div class="settings-sidebar-spacer"></div>
           <button class="btn-secondary btn-icon-text" id="btn-logout">
             <i data-lucide="log-out"></i>
@@ -450,7 +459,7 @@
               <div class="settings-action">
                 <div class="avatar avatar-lg" id="profile-avatar-preview">S</div>
                 <input type="file" id="profile-avatar-input" accept="image/*" hidden>
-                <button class="btn-secondary btn-sm" id="btn-upload-avatar">Upload Photo</button>
+                <button class="btn-secondary btn-sm btn-icon-text" id="btn-upload-avatar"><i data-lucide="upload"></i><span>Upload Photo</span></button>
                 <button class="btn-text btn-sm" id="btn-remove-avatar" hidden>Remove</button>
               </div>
             </div>
@@ -483,7 +492,7 @@
             <div class="settings-row account-row" data-provider="gmail">
               <div class="settings-info">
                 <h4>
-                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.7-5.4 3.7-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2A9.8 9.8 0 0 0 2.2 12 9.8 9.8 0 0 0 12 21.8c5.6 0 9.4-3.9 9.4-9.5 0-.6-.1-1.1-.2-1.6H12Z"/><path fill="#34A853" d="M3.3 7.5 6.5 9.8A5.9 5.9 0 0 1 12 6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.5 2.2 12 2.2c-3.8 0-7.1 2.2-8.7 5.3Z"/><path fill="#FBBC05" d="M12 21.8c2.6 0 4.8-.9 6.4-2.3l-3-2.5c-.8.6-1.9 1-3.4 1-2.6 0-4.8-1.7-5.6-4.1l-3.2 2.4c1.6 3.2 4.9 5.5 8.8 5.5Z"/><path fill="#4285F4" d="M21.4 12.3c0-.6-.1-1.2-.2-1.7H12v3.9h5.4c-.3 1.3-1 2.4-2 3.1l3 2.5c1.8-1.7 3-4.2 3-7.8Z"/></svg>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-gmail"/></svg>
                   Gmail
                 </h4>
                 <p>Connect to show this account and sync recent inbox messages.</p>
@@ -497,7 +506,7 @@
             <div class="settings-row account-row" data-provider="slack">
               <div class="settings-info">
                 <h4>
-                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#E01E5A" d="M6.2 15.1a2 2 0 1 1-2-2h2v2Zm1 0a2 2 0 1 1 4 0v5a2 2 0 1 1-4 0v-5Z"/><path fill="#36C5F0" d="M8.9 6.2a2 2 0 1 1 2-2v2h-2Zm0 1a2 2 0 1 1 0 4h-5a2 2 0 1 1 0-4h5Z"/><path fill="#2EB67D" d="M17.8 8.9a2 2 0 1 1 2 2h-2v-2Zm-1 0a2 2 0 1 1-4 0v-5a2 2 0 1 1 4 0v5Z"/><path fill="#ECB22E" d="M15.1 17.8a2 2 0 1 1-2 2v-2h2Zm0-1a2 2 0 1 1 0-4h5a2 2 0 1 1 0 4h-5Z"/></svg>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-slack"/></svg>
                   Slack
                 </h4>
                 <p>Connect your account to display your Slack workspace &amp; profile.</p>
@@ -511,7 +520,7 @@
             <div class="settings-row account-row" data-provider="linkedin">
               <div class="settings-info">
                 <h4>
-                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><rect width="24" height="24" rx="5" fill="#0A66C2"/><path fill="#fff" d="M7.5 9.5H5V19h2.5V9.5ZM6.25 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3ZM19 13.5c0-2.6-1.4-4-3.5-4-1.3 0-2.2.7-2.6 1.3V9.5h-2.4V19h2.5v-4.9c0-1.3.7-2.1 1.8-2.1 1.1 0 1.7.8 1.7 2.1V19H19v-5.5Z"/></svg>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-linkedin"/></svg>
                   LinkedIn
                 </h4>
                 <p>Connect your member profile using LinkedIn sign-in.</p>
@@ -525,7 +534,7 @@
             <div class="settings-row account-row" data-provider="clickup">
               <div class="settings-info">
                 <h4>
-                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="cu-top-4" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FF02F0"/><stop offset="100%" stop-color="#FFC800"/></linearGradient><linearGradient id="cu-bot-4" x1="0%" y1="50%" x2="100%" y2="50%"><stop offset="0%" stop-color="#8930FD"/><stop offset="100%" stop-color="#49CCF9"/></linearGradient></defs><path fill="url(#cu-top-4)" d="M4.2 10.6 12 3.8l7.8 6.8-2.5 2.8L12 8.7l-5.3 4.7-2.5-2.8Z"/><path fill="url(#cu-bot-4)" d="M4.4 15.6c1.9 2.9 4.7 4.4 7.6 4.4s5.7-1.5 7.6-4.4l-2.9-1.9c-1.2 1.8-2.8 2.7-4.7 2.7s-3.5-.9-4.7-2.7l-2.9 1.9Z"/></svg>
+                  <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-clickup"/></svg>
                   ClickUp
                 </h4>
                 <p>Connect a ClickUp workspace account.</p>
@@ -606,7 +615,7 @@
                 <p>Change your local OmniDesk database account password.</p>
               </div>
               <div class="settings-action">
-                <button class="btn-secondary" id="btn-open-password-modal">Change Password</button>
+                <button class="btn-secondary btn-icon-text" id="btn-open-password-modal"><i data-lucide="key-round"></i><span>Change Password</span></button>
               </div>
             </div>
           </div>
@@ -620,7 +629,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3>Change Password</h3>
-        <button class="modal-close" data-close-modal="password-modal">&times;</button>
+        <button class="modal-close" data-close-modal="password-modal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <form id="password-form" class="modal-form">
         <label>
@@ -645,7 +654,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3>Hire &amp; Onboard Pipeline</h3>
-        <button class="modal-close" data-close-modal="pipeline-modal">&times;</button>
+        <button class="modal-close" data-close-modal="pipeline-modal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <p class="modal-sub">Approve a LinkedIn candidate, assign them to a ClickUp project, and add them to the related Slack workspace channel in one flow.</p>
       <form id="pipeline-form" class="modal-form">
@@ -686,7 +695,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3>New ClickUp Project / Task</h3>
-        <button class="modal-close" data-close-modal="task-modal">&times;</button>
+        <button class="modal-close" data-close-modal="task-modal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <form id="task-form" class="modal-form">
         <label>
@@ -726,7 +735,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3>Create Slack Channel</h3>
-        <button class="modal-close" data-close-modal="channel-modal">&times;</button>
+        <button class="modal-close" data-close-modal="channel-modal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <form id="channel-form" class="modal-form">
         <label>
@@ -765,7 +774,7 @@
   <aside id="notifications-drawer" class="notif-drawer" hidden>
     <div class="modal-header">
       <h3>All App Notifications</h3>
-      <button class="modal-close" id="btn-close-notif-drawer">&times;</button>
+      <button class="modal-close" id="btn-close-notif-drawer" aria-label="Close"><i data-lucide="x"></i></button>
     </div>
     <div class="filter-pills" id="drawer-notif-filters">
       <button class="filter-pill active" data-app="all">All</button>
@@ -777,6 +786,8 @@
     <div id="drawer-notifications-list" class="stack-list"></div>
   </aside>
 
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+  <script src="toast.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

@@ -23,6 +23,8 @@ BEGIN
 END
 GO
 
+-- Demo seed: stored as plaintext here, OmniDesk replaces it with a bcrypt hash
+-- automatically the first time this user signs in.
 IF NOT EXISTS (SELECT * FROM Users WHERE Username = 'saad_admin')
 BEGIN
     INSERT INTO Users (Username, PasswordHash, Role) 

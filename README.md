@@ -41,7 +41,7 @@ Declared in [`package.json`](package.json):
 
 ## Features
 
-- **Local Sign-In & Registration:** SQL Server-backed user accounts (`Users` table), password change support, and role-based records.
+- **Local Sign-In & Registration:** SQL Server-backed user accounts (`Users` table) with bcrypt-hashed passwords, signup validation with a strength meter, optional "Keep me signed in" (encrypted session), password change support, and role-based records.
 - **Profile & Workspace Customization:** Connected-account status management, light/dark theme toggle, avatar/name preferences, notifications, and command palette.
 - **Gmail Integration:** Read-only Gmail OAuth (`gmail.readonly`) that loads up to 10 recent inbox messages (sender, subject, date, snippet, unread status) and flags hiring/candidate-related emails by keywords.
 - **Slack Integration:** OAuth v2 user identity connection (`oauth/v2/authorize`, `oauth.v2.access` with PKCE S256). Supports syncing workspace members and channels when the required scopes are granted, and optional channel/member actions in the hiring flow.
@@ -64,7 +64,11 @@ Declared in [`package.json`](package.json):
 | [`login.html`](login.html) | Local login and registration screen |
 | [`styles.css`](styles.css) | Dark/light themes and layout styling (palette includes `#0A0A0A`, `#007BA7`, `#FF2D95` with a dotted background) |
 | [`schema.sql`](schema.sql) | SQL Server script to create `OmniDeskDB`, `Users`, and `ActivityLogs`, and seed the `saad_admin` demo user |
-| [`package.json`](package.json) | Project metadata, dependencies (`electron`, `lucide`, `mssql`), and `npm start` script |
+| [`auth.js`](auth.js) | Password hashing (bcrypt), legacy-password upgrade, and username/password validation |
+| [`login.js`](login.js) | Login & registration screen controller |
+| [`toast.js`](toast.js) | Toast notifications for status messages |
+| [`test/`](test) | Unit tests (`npm test`, Node's built-in test runner) |
+| [`package.json`](package.json) | Dependencies plus `start`, `test`, `lint`, `format`, `dist` scripts and the `electron-builder` installer config |
 | [`.env.example`](.env.example) | Template listing all supported OAuth environment variables |
 | `.env` | Local OAuth secrets/config (Git-ignored — never share or commit this file) |
 | [`.gitignore`](.gitignore) | Excludes `node_modules/`, `dist/`, `.env`, `*.log`, and `.vscode/` from Git |
@@ -93,7 +97,7 @@ Declared in [`package.json`](package.json):
 
 3. Set up the database:
    - Open [`schema.sql`](schema.sql) in SQL Server Management Studio (SSMS) and execute it to create `OmniDeskDB`, `Users`, and `ActivityLogs`.
-   - Confirm that the SQL Server host, user, and password in `dbConfig` inside [`main.js`](main.js) match your local SQL Server instance.
+   - Set `DB_SERVER`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env` (see [`.env.example`](.env.example)) to match your local SQL Server instance.
 4. Configure OAuth credentials (optional for local UI exploration, required for live provider sync):
    - Copy `.env.example` to `.env` and fill in credentials for the providers you have configured.
    - Leave unused providers blank. Never put personal Gmail/Slack/LinkedIn/ClickUp account passwords in `.env`.
@@ -147,12 +151,14 @@ OAUTH_REDIRECT_URI=https://localhost/omnidesk/oauth/callback
 
 ## Security & Known Limitations
 
-- **Plaintext Demo Passwords:** Local login compares passwords directly against `Users.PasswordHash` without hashing. Do not use real passwords or deploy this authentication in production.
-- **Hardcoded DB Config:** SQL Server credentials (`dbConfig`) are currently in `main.js`. Move them to environment variables before sharing in a public repository or deploying across machines.
+- **Password Storage:** New and changed passwords are stored as bcrypt hashes. Older plaintext rows (such as the `saad_admin` seed) still sign in and are upgraded to a hash automatically on first successful login.
+- **DB Config:** SQL Server credentials are read from `.env` (`DB_*` variables), not from source code.
+- **Content Security Policy:** `login.html` and `index.html` ship a strict CSP (no inline scripts, no remote content in the renderer).
 - **Electron Renderer Settings:** `nodeIntegration: true` and `contextIsolation: false` are enabled in `main.js` for simplicity in a student demo; production Electron apps should use `contextIsolation: true` with a `preload` script.
 - **Desktop OAuth Secrets:** Client secrets in a local desktop app are extractable; a production multi-user product should handle secret-bearing token exchanges on a backend server.
 - **Scope & Guide Differences:** `OAUTH_SETUP_GUIDE.md` contains older Slack OpenID Connect notes—treat `main.js` (OAuth v2 + PKCE) as authoritative.
-- **No Automated Tests/Build Scripts:** `package.json` currently defines only `npm start` (no test, lint, or packaging scripts).
+- **Tests & Tooling:** `npm test` (auth unit tests), `npm run lint` (ESLint), `npm run format` (Prettier).
+- **Installer:** `npm run dist` builds a Windows NSIS installer into `dist/`. `.env` is deliberately **not** packaged; for an installed copy, place your `.env` in `%APPDATA%\OmniDesk\.env`.
 
 ---
 
