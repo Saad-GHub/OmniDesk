@@ -5,6 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const auth = require('./auth');
+const { buildLinkedInFeed } = require('./linkedin-email');
 
 loadEnvFile();
 
@@ -264,7 +265,9 @@ const providers = {
   slack: {
     clientId: 'SLACK_CLIENT_ID', clientSecret: 'SLACK_CLIENT_SECRET',
     authorize: 'https://slack.com/oauth/v2/authorize', token: 'https://slack.com/api/oauth.v2.access',
-    scopes: ['users:read', 'users:read.email'],
+    // Optional extra user scopes (comma-separated) from .env, e.g.
+    // SLACK_EXTRA_USER_SCOPES=channels:read,channels:history,chat:write — default stays unchanged.
+    scopes: ['users:read', 'users:read.email', ...String(process.env.SLACK_EXTRA_USER_SCOPES || '').split(',').map(x => x.trim()).filter(Boolean)],
     profile: async (token, tokenSet) => {
       const userId = tokenSet?.authed_user?.id;
       if (!userId) throw new Error('Slack did not return an authenticated user ID.');
@@ -1064,6 +1067,169 @@ ipcMain.handle('sync-slack', async () => {
     missingChannelsScope,
     syncedAt: new Date().toISOString()
   };
+});
+
+// =====================================================================
+// Workspace feature handlers (added alongside the original sync handlers,
+// which are untouched). Each one reuses the stored OAuth tokens read-only.
+// =====================================================================
+
+function requireSaved(provider) {
+  const accounts = readAccounts();
+  const saved = userAccounts(accounts)[provider];
+  if (!saved) throw new Error(`Connect ${provider[0].toUpperCase()}${provider.slice(1)} from Profile first.`);
+  return { accounts, saved };
+}
+
+function isMissingScope(error) {
+  return /missing_scope|not_allowed_token_type|insufficient/i.test(String(error?.message || ''));
+}
+
+async function gmailFetchList(query, maxResults) {
+  const { accounts, saved } = requireSaved('gmail');
+  const token = await refreshProviderToken('gmail', saved);
+  writeAccounts(accounts); // persist a refreshed access token, if any
+  const params = new URLSearchParams({ maxResults: String(Math.min(Math.max(Number(maxResults) || 25, 1), 60)) });
+  if (query) params.set('q', query);
+  const list = await apiJson(`https://gmail.googleapis.com/gmail/v1/users/me/messages?${params}`, token);
+  return Promise.all((list.messages || []).map(async message => {
+    const item = await apiJson(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(message.id)}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`, token);
+    const headers = Object.fromEntries((item.payload?.headers || []).map(header => [header.name.toLowerCase(), header.value]));
+    return {
+      id: item.id,
+      threadId: item.threadId,
+      snippet: item.snippet || '',
+      subject: headers.subject || '(No subject)',
+      from: headers.from || 'Unknown sender',
+      date: headers.date || '',
+      unread: (item.labelIds || []).includes('UNREAD'),
+      labels: item.labelIds || []
+    };
+  }));
+}
+
+// Gmail tab: list messages for a search query (read-only scope).
+ipcMain.handle('gmail-list', async (_event, { query = 'in:inbox', maxResults = 25 } = {}) => {
+  const emails = await gmailFetchList(String(query).slice(0, 300), maxResults);
+  return { emails, syncedAt: new Date().toISOString() };
+});
+
+// LinkedIn page: applicants / messages / alerts parsed from LinkedIn notification emails.
+ipcMain.handle('gmail-linkedin-feed', async (_event, { days = 60 } = {}) => {
+  const safeDays = Math.min(Math.max(Number(days) || 60, 1), 365);
+  const emails = await gmailFetchList(`from:linkedin.com newer_than:${safeDays}d`, 60);
+  return { ...buildLinkedInFeed(emails), scanned: emails.length, syncedAt: new Date().toISOString() };
+});
+
+// Slack: recent messages in a live channel (needs channels:history / groups:history).
+let slackUserNameCache = { token: null, names: new Map() };
+async function slackUserName(token, userId) {
+  if (!userId) return 'Unknown';
+  if (slackUserNameCache.token !== token) slackUserNameCache = { token, names: new Map() };
+  if (slackUserNameCache.names.has(userId)) return slackUserNameCache.names.get(userId);
+  let name = userId;
+  try {
+    const info = await apiJson(`https://slack.com/api/users.info?user=${encodeURIComponent(userId)}`, token);
+    name = info.user?.real_name || info.user?.profile?.display_name || info.user?.name || userId;
+  } catch {}
+  slackUserNameCache.names.set(userId, name);
+  return name;
+}
+
+ipcMain.handle('slack-channel-history', async (_event, { channelId, limit = 25 } = {}) => {
+  if (!String(channelId || '').startsWith('sl-')) return { messages: [], live: false };
+  const { saved } = requireSaved('slack');
+  const token = saved.tokenSet.access_token;
+  try {
+    const res = await apiJson(`https://slack.com/api/conversations.history?channel=${encodeURIComponent(String(channelId).slice(3))}&limit=${Math.min(Number(limit) || 25, 100)}`, token);
+    const messages = [];
+    for (const m of (res.messages || []).filter(x => !x.subtype || x.subtype === 'bot_message' || x.subtype === 'thread_broadcast')) {
+      messages.push({
+        ts: m.ts,
+        author: m.user ? await slackUserName(token, m.user) : (m.username || m.bot_profile?.name || 'Bot'),
+        text: m.text || '',
+        time: new Date(Number(m.ts) * 1000).toISOString()
+      });
+    }
+    return { messages: messages.reverse(), live: true };
+  } catch (error) {
+    if (isMissingScope(error)) return { messages: [], live: true, missingScope: 'channels:history' };
+    throw error;
+  }
+});
+
+// Slack: post a message to a live channel as the connected user (needs chat:write).
+ipcMain.handle('slack-post-message', async (_event, { channelId, text } = {}) => {
+  const message = String(text || '').trim().slice(0, 3000);
+  if (!message) throw new Error('Message is empty.');
+  if (!String(channelId || '').startsWith('sl-')) return { posted: false, live: false };
+  const { saved } = requireSaved('slack');
+  try {
+    await apiJson('https://slack.com/api/chat.postMessage', saved.tokenSet.access_token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ channel: String(channelId).slice(3), text: message })
+    });
+    await recordActivity('slack', 'Posted Slack message', message.slice(0, 120));
+    return { posted: true, live: true };
+  } catch (error) {
+    if (isMissingScope(error)) return { posted: false, live: true, missingScope: 'chat:write' };
+    throw error;
+  }
+});
+
+// ClickUp: move a live task to To Do / In Progress / Completed using that list's own status names.
+function pickClickUpStatus(statuses, target) {
+  const list = (statuses || []).slice().sort((a, b) => (a.orderindex ?? 0) - (b.orderindex ?? 0));
+  const byName = re => list.find(s => re.test(String(s.status || '')));
+  if (target === 'completed') return list.find(s => s.type === 'closed') || list.find(s => s.type === 'done') || byName(/complete|done|closed/i);
+  if (target === 'in-progress') return byName(/progress|doing|active|review/i) || list.find(s => s.type === 'custom');
+  return list.find(s => s.type === 'open') || byName(/to ?do|open|backlog/i) || list[0];
+}
+
+ipcMain.handle('clickup-set-task-status', async (_event, { taskId, status } = {}) => {
+  if (!String(taskId || '').startsWith('cu-') || !['todo', 'in-progress', 'completed'].includes(status)) return { updated: false };
+  const { saved } = requireSaved('clickup');
+  const token = saved.tokenSet.access_token;
+  const rawId = String(taskId).slice(3);
+  const task = await apiJson(`https://api.clickup.com/api/v2/task/${encodeURIComponent(rawId)}`, token);
+  const listInfo = await apiJson(`https://api.clickup.com/api/v2/list/${encodeURIComponent(task.list?.id)}`, token);
+  const chosen = pickClickUpStatus(listInfo.statuses, status);
+  if (!chosen) throw new Error('This ClickUp list has no matching status.');
+  await apiJson(`https://api.clickup.com/api/v2/task/${encodeURIComponent(rawId)}`, token, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status: chosen.status })
+  });
+  await recordActivity('clickup', 'Moved ClickUp task', `${task.name} → ${chosen.status}`);
+  return { updated: true, status: chosen.status };
+});
+
+// ClickUp: read a live task's comments.
+ipcMain.handle('clickup-task-comments', async (_event, { taskId } = {}) => {
+  if (!String(taskId || '').startsWith('cu-')) return { comments: [], live: false };
+  const { saved } = requireSaved('clickup');
+  const res = await apiJson(`https://api.clickup.com/api/v2/task/${encodeURIComponent(String(taskId).slice(3))}/comment`, saved.tokenSet.access_token);
+  return {
+    live: true,
+    comments: (res.comments || []).map(c => ({
+      id: c.id,
+      author: c.user?.username || c.user?.email || 'ClickUp user',
+      text: c.comment_text || '',
+      time: c.date ? new Date(Number(c.date)).toISOString() : ''
+    }))
+  };
+});
+
+// Open a provider page in the user's browser (allow-listed hosts only).
+const EXTERNAL_HOSTS = ['linkedin.com', 'mail.google.com', 'clickup.com', 'slack.com'];
+ipcMain.handle('open-external', async (_event, url) => {
+  let parsed;
+  try { parsed = new URL(String(url)); } catch { return { opened: false }; }
+  const allowed = parsed.protocol === 'https:' && EXTERNAL_HOSTS.some(h => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`));
+  if (!allowed) return { opened: false };
+  await shell.openExternal(parsed.toString());
+  return { opened: true };
 });
 
 app.on('before-quit', () => {

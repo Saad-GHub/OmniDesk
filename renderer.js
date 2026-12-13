@@ -24,7 +24,11 @@ function createDefaultWorkspace() {
     slackMissingChannelsScope: false,
     hiredWorkers: [],
     notifications: [],
-    lastPipelineRun: null
+    lastPipelineRun: null,
+    // Added for the workspace views (views/*.js)
+    candidates: [],
+    linkedinAlerts: [],
+    linkedinFeedSyncedAt: null
   };
 }
 
@@ -502,7 +506,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     msgList.replaceChildren();
     const filteredMsgs = workspace.linkedinMessages.filter(m => activeLinkedinMsgFilter === 'all' || m.status === activeLinkedinMsgFilter);
     if (!filteredMsgs.length) {
-      msgList.append(createEmptyNotice(liConnected ? 'No LinkedIn messages returned by the standard OpenID scope.' : 'Connect LinkedIn in Profile first.'));
+      msgList.append(createEmptyNotice(connectedAccounts.gmail?.connected
+        ? 'No LinkedIn message emails found yet. Click "Sync LinkedIn emails" above.'
+        : 'Connect Gmail in Profile → Connected Accounts — LinkedIn messages are read from LinkedIn notification emails.'));
     } else {
       filteredMsgs.forEach(msg => {
         const card = document.createElement('div');
@@ -559,11 +565,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         replyForm.className = 'inline-form';
         const input = document.createElement('input');
         input.type = 'text';
-        input.placeholder = `Reply to ${msg.sender}...`;
+        input.placeholder = `Note your reply to ${msg.sender} (send it on LinkedIn)…`;
         const sendBtn = document.createElement('button');
         sendBtn.type = 'submit';
         sendBtn.className = 'btn-secondary btn-sm';
-        sendBtn.textContent = 'Reply';
+        sendBtn.textContent = 'Mark replied';
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'btn-secondary btn-sm';
+        openBtn.textContent = 'Open in LinkedIn';
+        openBtn.addEventListener('click', () => {
+          ipcRenderer.invoke('open-external', 'https://www.linkedin.com/messaging/').catch(() => {});
+        });
         const hireBtn = document.createElement('button');
         hireBtn.type = 'button';
         hireBtn.className = 'btn-primary btn-sm';
@@ -575,7 +588,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             source: { type: 'message', msgId: msg.id }
           });
         });
-        replyForm.append(input, sendBtn, hireBtn);
+        replyForm.append(input, sendBtn, openBtn, hireBtn);
         replyForm.addEventListener('submit', e => {
           e.preventDefault();
           const val = input.value.trim();
@@ -726,6 +739,10 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
       statusSelect.value = task.status;
       statusSelect.addEventListener('change', () => {
+        if (window.omniViews?.setTaskStatus) {
+          window.omniViews.setTaskStatus(task, statusSelect.value);
+          return;
+        }
         task.status = statusSelect.value;
         addNotification('clickup', `Task updated: ${task.title}`, `Status changed to ${task.status}`);
         saveWorkspace();
@@ -940,6 +957,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderClickUp();
     renderSlack();
     renderNotifications();
+    document.dispatchEvent(new CustomEvent('omni:render'));
   }
 
   // --- Live Sync Functions ---
@@ -1108,6 +1126,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
       await loadAccounts();
       await syncConnectedProvidersOnLoad();
+      document.dispatchEvent(new CustomEvent('omni:sync-all'));
     } finally {
       btn.classList.remove('spinning');
       btn.disabled = false;
@@ -1157,7 +1176,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const projectLabel = projectObj ? projectObj.name : task?.project;
     if (!projectLabel) return;
 
-    if (pendingHireSource?.type === 'applicant') {
+    if (pendingHireSource?.type === 'candidate') {
+      const candidate = (workspace.candidates || []).find(c => c.id === pendingHireSource.candidateId);
+      if (candidate) { candidate.stage = 'hired'; candidate.hiredFor = projectLabel; }
+    } else if (pendingHireSource?.type === 'applicant') {
       const job = workspace.linkedinJobs.find(j => j.id === pendingHireSource.jobId);
       const app = job?.applicants.find(a => a.id === pendingHireSource.applicantId);
       if (app) app.status = 'hired';
@@ -1502,6 +1524,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     { label: 'Go to LinkedIn Hiring & Messages', hint: 'Tab', run: () => switchTab('linkedin') },
     { label: 'Go to ClickUp Projects & Sprints', hint: 'Tab', run: () => switchTab('clickup') },
     { label: 'Go to Slack Workspaces', hint: 'Tab', run: () => switchTab('slack') },
+    { label: 'Go to Gmail Inbox', hint: 'Tab', run: () => switchTab('gmail') },
     { label: 'Go to Audit Log & Team Roles', hint: 'Tab', run: () => { switchTab('audit'); loadAuditAndTeam(); } },
     { label: 'Go to Profile & Settings', hint: 'Tab', run: () => switchTab('profile') },
     { label: 'Launch Hiring Pipeline (Quick Onboard)', hint: 'Action', adminOnly: true, run: () => openPipelineModal() },
@@ -1701,10 +1724,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   document.getElementById('btn-sync-gmail').addEventListener('click', () => syncGmail());
 
+  // Bridge for the workspace views in views/*.js (they render extra sections from the same state).
+  window.omni = {
+    get workspace() { return workspace; },
+    get accounts() { return connectedAccounts; },
+    get role() { return currentRole; },
+    saveWorkspace,
+    renderAll,
+    switchTab,
+    addNotification,
+    openPipelineModal,
+    makePill,
+    createEmptyNotice,
+    readableError,
+    invoke: (channel, payload) => ipcRenderer.invoke(channel, payload),
+    lucide
+  };
+
   await loadWorkspace();
   await loadAccounts();
   await loadAuditAndTeam();
   await syncConnectedProvidersOnLoad();
+  document.dispatchEvent(new CustomEvent('omni:ready'));
   window.setInterval(() => {
     if (!inbox.hidden) syncGmail(false);
   }, 60000);

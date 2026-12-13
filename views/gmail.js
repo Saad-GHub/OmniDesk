@@ -1,0 +1,138 @@
+// Gmail tab: read-only inbox with filters/search, and one-click "make candidate" / "make task".
+const { friendlyError, h, icon, toast, openExternal, gmailUrl, empty, timeAgo, setActivePill } = require('./shared');
+
+const HIRING_QUERY = '(application OR applied OR applicant OR interview OR resume OR CV OR hiring OR candidate) newer_than:90d';
+const HIRING_RE = /application|applied|applicant|interview|resume|\bcv\b|hiring|candidate|offer letter/i;
+
+let query = 'in:inbox';
+let emails = [];
+let loading = false;
+let lastSync = null;
+let error = '';
+
+const omni = () => window.omni;
+const connected = () => Boolean(omni()?.accounts.gmail?.connected);
+
+function senderName(from) {
+  const raw = String(from || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim();
+  return raw || String(from || '').trim();
+}
+function senderEmail(from) {
+  const m = String(from || '').match(/<([^>]+)>/) || String(from || '').match(/([^\s<>]+@[^\s<>]+)/);
+  return m ? m[1] : '';
+}
+
+async function load(q = query) {
+  query = q;
+  if (!connected() || loading) { render(); return; }
+  loading = true;
+  error = '';
+  render();
+  try {
+    const res = await omni().invoke('gmail-list', { query: q === 'hiring' ? HIRING_QUERY : q, maxResults: 30 });
+    emails = res.emails || [];
+    lastSync = res.syncedAt;
+    if (q === 'in:inbox') {
+      const badge = document.getElementById('nav-badge-gmail');
+      const unread = emails.filter(e => e.unread).length;
+      if (badge) { badge.hidden = unread === 0; badge.textContent = String(unread); }
+    }
+  } catch (err) {
+    error = friendlyError(err) || 'Gmail request failed.';
+  } finally {
+    loading = false;
+    render();
+  }
+}
+
+function toCandidate(email) {
+  omni().switchTab('linkedin');
+  window.omniViews.openCandidate(null, {
+    name: senderName(email.from).replace(/\s+via\s+LinkedIn$/i, ''),
+    email: /linkedin\.com$/i.test(senderEmail(email.from)) ? '' : senderEmail(email.from),
+    notes: `From email: ${email.subject}`,
+    subject: email.subject,
+    snippet: email.snippet,
+    receivedAt: email.date,
+    threadId: email.threadId
+  });
+}
+
+function toTask(email) {
+  document.getElementById('new-task-title').value = `Follow up: ${email.subject}`.slice(0, 120);
+  document.getElementById('new-task-desc').value = `From: ${email.from}\n\n${email.snippet}`;
+  document.getElementById('task-modal').hidden = false;
+  document.getElementById('new-task-project').focus();
+}
+
+function row(email) {
+  const isLinkedIn = /linkedin/i.test(email.from);
+  return h('article', { class: `gmail-message gmail-row${email.unread ? ' unread' : ''}` },
+    h('div', { class: 'gmail-message-copy' },
+      h('div', { class: 'gmail-row-top' },
+        h('span', { class: 'gmail-from', text: senderName(email.from) }),
+        isLinkedIn ? h('span', { class: 'pill pill-linkedin', text: 'LinkedIn' }) : HIRING_RE.test(`${email.subject} ${email.snippet}`) ? h('span', { class: 'pill pill-pending', text: 'Hiring' }) : null),
+      h('strong', { text: email.subject }),
+      h('p', { text: email.snippet })
+    ),
+    h('div', { class: 'gmail-row-side' },
+      h('time', { text: timeAgo(email.date) }),
+      h('div', { class: 'gmail-row-actions' },
+        h('button', { class: 'icon-btn icon-btn-sm', title: 'Add as candidate', 'aria-label': 'Add as candidate', on: { click: () => toCandidate(email) } }, icon('user-round-plus')),
+        h('button', { class: 'icon-btn icon-btn-sm', title: 'Create ClickUp task', 'aria-label': 'Create ClickUp task', on: { click: () => toTask(email) } }, icon('list-plus')),
+        h('button', { class: 'icon-btn icon-btn-sm', title: 'Open in Gmail', 'aria-label': 'Open in Gmail', on: { click: () => openExternal(gmailUrl(email.threadId || email.id)) } }, icon('external-link'))
+      )
+    )
+  );
+}
+
+function render() {
+  if (!window.omni) return;
+  const list = document.getElementById('gm-list');
+  if (!list) return;
+  const pill = document.getElementById('gm-conn-pill');
+  if (pill) {
+    const acct = omni().accounts.gmail;
+    pill.textContent = acct?.connected ? `Connected: ${acct.account?.email || 'Gmail'}` : 'Not connected — connect in Profile';
+    pill.className = `pill ${acct?.connected ? 'pill-live' : 'pill-pending'}`;
+  }
+  document.getElementById('gm-stat-unread').textContent = String(emails.filter(e => e.unread).length);
+  document.getElementById('gm-stat-hiring').textContent = String(emails.filter(e => HIRING_RE.test(`${e.subject} ${e.snippet}`)).length);
+  document.getElementById('gm-stat-linkedin').textContent = String(emails.filter(e => /linkedin/i.test(e.from)).length);
+  document.getElementById('gm-stat-sync').textContent = lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
+  document.getElementById('gm-stat-sync-sub').textContent = loading ? 'Syncing…' : lastSync ? `${emails.length} emails in this view` : 'Not synced yet';
+
+  if (!connected()) list.replaceChildren(empty('Connect Gmail in Profile → Connected Accounts to see your inbox here.'));
+  else if (loading && !emails.length) list.replaceChildren(empty('Loading your inbox…'));
+  else if (error) list.replaceChildren(empty(error));
+  else if (!emails.length) list.replaceChildren(empty('No emails match this view.'));
+  else list.replaceChildren(...emails.map(row));
+}
+
+function bind() {
+  document.getElementById('gm-filters')?.addEventListener('click', e => {
+    const btn = e.target.closest('.filter-pill');
+    if (!btn) return;
+    setActivePill(e.currentTarget, btn);
+    document.getElementById('gm-search').value = '';
+    load(btn.dataset.q);
+  });
+  document.getElementById('gm-search-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const q = document.getElementById('gm-search').value.trim();
+    if (!q) return;
+    document.querySelectorAll('#gm-filters .filter-pill').forEach(b => b.classList.remove('active'));
+    load(q);
+  });
+  document.getElementById('btn-gm-refresh')?.addEventListener('click', () => load(query).then(() => toast('Gmail refreshed', 'success')));
+  document.querySelector('.nav-btn[data-tab="gmail"]')?.addEventListener('click', () => {
+    if (!lastSync || Date.now() - new Date(lastSync).getTime() > 60000) load(query);
+  });
+}
+
+function onReady() {
+  if (connected()) load('in:inbox');
+  setInterval(() => { if (connected()) load(query); }, 2 * 60 * 1000);
+}
+
+module.exports = { bind, render, onReady, onSyncAll: () => load(query) };

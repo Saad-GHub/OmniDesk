@@ -39,6 +39,10 @@
         <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-slack"/></svg>
         <span class="nav-badge" id="nav-badge-slack" hidden>0</span>
       </button>
+      <button class="nav-btn" data-tab="gmail" aria-label="Gmail" title="Gmail">
+        <svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-gmail"/></svg>
+        <span class="nav-badge" id="nav-badge-gmail" hidden>0</span>
+      </button>
     </nav>
 
     <div class="sidebar-footer">
@@ -159,6 +163,36 @@
       <div class="dashboard-split section-spacer-bottom">
         <div class="card">
           <div class="card-head-row">
+            <div>
+              <h3>Needs your attention</h3>
+              <p class="card-sub">New applicants, LinkedIn messages, urgent tasks and unfinished onboarding</p>
+            </div>
+            <span class="pill" id="home-attention-count">0 items</span>
+          </div>
+          <div id="home-attention-list" class="stack-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Hiring pipeline</h3>
+              <p class="card-sub">Every candidate from LinkedIn through ClickUp and Slack</p>
+            </div>
+            <button class="btn-text" id="btn-home-open-board">Open board <i data-lucide="arrow-right" class="mini-icon"></i></button>
+          </div>
+          <div id="home-stage-bar" class="stage-bar"></div>
+          <div class="quick-actions">
+            <button class="quick-action" data-quick="candidate"><i data-lucide="user-round-plus"></i><span>Add candidate</span></button>
+            <button class="quick-action" data-quick="task"><i data-lucide="list-plus"></i><span>New task</span></button>
+            <button class="quick-action" data-quick="channel"><i data-lucide="hash"></i><span>New channel</span></button>
+            <button class="quick-action" data-quick="sync"><i data-lucide="refresh-cw"></i><span>Sync all</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-split section-spacer-bottom">
+        <div class="card">
+          <div class="card-head-row">
             <h3>ClickUp Sprint Analytics</h3>
             <span class="muted-text" id="chart-sprint-summary">Live task breakdown</span>
           </div>
@@ -253,18 +287,37 @@
         <div class="card stat-card"><div class="stat-top"><h4>Current Workers</h4><i data-lucide="users" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-workers">0</div><p>Active across workspaces</p></div>
       </div>
 
+      <div class="card section-spacer-bottom">
+        <div class="card-head-row">
+          <div>
+            <h3>Candidate Pipeline</h3>
+            <p class="card-sub" id="li-feed-meta">Applicants are read from LinkedIn notification emails in your Gmail. Drag a card to move it; drop on Hired to onboard.</p>
+          </div>
+          <div class="header-actions">
+            <select id="li-job-filter" class="select-sm" aria-label="Filter by job"></select>
+            <button class="btn-secondary btn-sm btn-icon-text" id="btn-li-sync-feed"><i data-lucide="mail-search"></i><span>Sync LinkedIn emails</span></button>
+            <button class="btn-primary btn-sm btn-icon-text" id="btn-li-add-candidate"><i data-lucide="user-round-plus"></i><span>Add candidate</span></button>
+          </div>
+        </div>
+        <div id="li-kanban" class="kanban kanban-6"></div>
+      </div>
+
       <div class="dashboard-split">
         <div class="card">
           <div class="card-head-row">
-            <h3>Job Hirings &amp; Applicants</h3>
-            <span class="muted-text">Click a job to expand</span>
+            <div>
+              <h3>Open Roles</h3>
+              <p class="card-sub">Jobs you are hiring for, with their candidates and ClickUp project</p>
+            </div>
+            <button class="btn-secondary btn-sm btn-icon-text" id="btn-li-new-job"><i data-lucide="briefcase-business"></i><span>New job</span></button>
           </div>
-          <div id="linkedin-jobs-list" class="stack-list"></div>
+          <div id="li-jobs-list" class="stack-list"></div>
+          <div id="linkedin-jobs-list" hidden></div>
         </div>
 
         <div class="card">
           <div class="card-head-row">
-            <h3>LinkedIn Messages</h3>
+            <h3>LinkedIn Inbox</h3>
             <div class="filter-pills" id="linkedin-msg-filters">
               <button class="filter-pill active" data-filter="all">All</button>
               <button class="filter-pill" data-filter="pending">Pending</button>
@@ -275,12 +328,32 @@
         </div>
       </div>
 
-      <div class="card section-spacer">
-        <div class="card-head-row">
-          <h3>Gmail Auto-Detected Candidates</h3>
-          <span class="muted-text">Real hiring &amp; LinkedIn emails scanned from your Gmail inbox</span>
+      <div class="dashboard-split section-spacer">
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>LinkedIn Alerts</h3>
+              <p class="card-sub">Connection requests, profile views and job alerts</p>
+            </div>
+            <div class="filter-pills" id="li-alert-filters">
+              <button class="filter-pill active" data-kind="all">All</button>
+              <button class="filter-pill" data-kind="invitation">Invites</button>
+              <button class="filter-pill" data-kind="profile">Views</button>
+              <button class="filter-pill" data-kind="job">Jobs</button>
+            </div>
+          </div>
+          <div id="li-alerts-list" class="stack-list"></div>
         </div>
-        <div id="gmail-detected-candidates-list" class="stack-list"></div>
+
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Other Hiring Emails</h3>
+              <p class="card-sub">Hiring-related emails from outside LinkedIn</p>
+            </div>
+          </div>
+          <div id="gmail-detected-candidates-list" class="stack-list"></div>
+        </div>
       </div>
 
       <div class="card section-spacer">
@@ -322,7 +395,13 @@
 
       <div class="card">
         <div class="card-head-row">
-          <h3>Projects &amp; Tasks</h3>
+          <div class="card-title-row">
+            <h3>Projects &amp; Tasks</h3>
+            <div class="filter-pills view-toggle" id="cu-view-toggle">
+              <button class="filter-pill active" data-view="list"><i data-lucide="list" class="mini-icon"></i> List</button>
+              <button class="filter-pill" data-view="board"><i data-lucide="kanban" class="mini-icon"></i> Board</button>
+            </div>
+          </div>
           <div class="filter-pills" id="clickup-status-filters">
             <button class="filter-pill active" data-status="all">All</button>
             <button class="filter-pill" data-status="todo">To Do</button>
@@ -331,6 +410,28 @@
           </div>
         </div>
         <div id="clickup-tasks-list" class="stack-list"></div>
+        <div id="clickup-board" class="kanban kanban-3" hidden></div>
+      </div>
+
+      <div class="dashboard-split section-spacer">
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Team Workload</h3>
+              <p class="card-sub">Open tasks per person — useful before assigning a new hire</p>
+            </div>
+          </div>
+          <div id="cu-workload" class="stack-list"></div>
+        </div>
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Urgent &amp; High Priority</h3>
+              <p class="card-sub">Open tasks flagged urgent or high in ClickUp</p>
+            </div>
+          </div>
+          <div id="cu-priority-list" class="stack-list"></div>
+        </div>
       </div>
 
       <div class="card section-spacer">
@@ -386,6 +487,85 @@
           </div>
           <div id="slack-notifications-list" class="stack-list"></div>
         </div>
+      </div>
+
+      <div class="card section-spacer">
+        <div class="card-head-row">
+          <div>
+            <h3>Channel Chat</h3>
+            <p class="card-sub">Read and post in your Slack channels without leaving OmniDesk</p>
+          </div>
+          <button class="btn-secondary btn-sm btn-icon-text" id="btn-sl-chat-refresh"><i data-lucide="refresh-cw"></i><span>Refresh</span></button>
+        </div>
+        <div class="chat-shell">
+          <div id="sl-chat-channels" class="chat-channels"></div>
+          <div class="chat-main">
+            <div id="sl-chat-head" class="chat-head"></div>
+            <div id="sl-chat-messages" class="chat-messages"></div>
+            <form id="sl-chat-form" class="chat-composer">
+              <input type="text" id="sl-chat-input" placeholder="Select a channel to start chatting" autocomplete="off" disabled>
+              <button type="submit" class="btn-primary btn-sm btn-icon-text" id="sl-chat-send" disabled><i data-lucide="send-horizontal"></i><span>Send</span></button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="dashboard-split section-spacer">
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Members Directory</h3>
+              <p class="card-sub" id="sl-members-meta">People in your Slack workspace</p>
+            </div>
+          </div>
+          <div id="sl-members-list" class="members-grid"></div>
+        </div>
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>Onboarding Tracker</h3>
+              <p class="card-sub">Which new hires are in Slack, and how far their checklist is</p>
+            </div>
+          </div>
+          <div id="sl-onboarding-list" class="stack-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: GMAIL -->
+    <section id="tab-gmail" class="tab-pane">
+      <div class="pane-header pane-header-row">
+        <div>
+          <h1>Gmail Inbox</h1>
+          <p>Read-only view of your inbox — turn any email into a candidate or a ClickUp task</p>
+        </div>
+        <div class="header-actions">
+          <span class="pill" id="gm-conn-pill">Account status</span>
+          <button class="btn-secondary btn-icon-text" id="btn-gm-refresh"><i data-lucide="refresh-cw"></i><span>Refresh</span></button>
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card stat-card"><div class="stat-top"><h4>Unread</h4><i data-lucide="mail-open" class="stat-lucide"></i></div><div class="stat-value" id="gm-stat-unread">0</div><p>In the current view</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Hiring emails</h4><i data-lucide="user-search" class="stat-lucide"></i></div><div class="stat-value" id="gm-stat-hiring">0</div><p>Applications, CVs, interviews</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>From LinkedIn</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-linkedin"/></svg></div><div class="stat-value" id="gm-stat-linkedin">0</div><p>Applicants, messages, alerts</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Last sync</h4><i data-lucide="clock" class="stat-lucide"></i></div><div class="stat-value" id="gm-stat-sync">—</div><p id="gm-stat-sync-sub">Not synced yet</p></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head-row">
+          <div class="filter-pills" id="gm-filters">
+            <button class="filter-pill active" data-q="in:inbox">Inbox</button>
+            <button class="filter-pill" data-q="in:inbox is:unread">Unread</button>
+            <button class="filter-pill" data-q="hiring">Hiring</button>
+            <button class="filter-pill" data-q="from:linkedin.com">LinkedIn</button>
+          </div>
+          <form class="search-inline" id="gm-search-form">
+            <i data-lucide="search"></i>
+            <input type="text" id="gm-search" placeholder="Search Gmail (e.g. from:hr@ resume)">
+          </form>
+        </div>
+        <div id="gm-list" class="gmail-message-list"></div>
       </div>
     </section>
 
@@ -758,6 +938,86 @@
     </div>
   </div>
 
+  <!-- MODAL: Candidate (add / view / edit) -->
+  <div id="candidate-modal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 id="cand-modal-title">Candidate</h3>
+        <button class="modal-close" data-close-modal="candidate-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <div id="cand-source" class="source-box" hidden>
+        <div class="source-box-head"><i data-lucide="mail"></i><strong id="cand-source-subject"></strong></div>
+        <p id="cand-source-snippet"></p>
+        <div class="source-box-actions">
+          <small id="cand-source-date"></small>
+          <button type="button" class="btn-text btn-sm" id="cand-open-email">Open email <i data-lucide="external-link" class="mini-icon"></i></button>
+        </div>
+      </div>
+      <form id="candidate-form" class="modal-form">
+        <div class="form-grid-2">
+          <label><span>Full name</span><input type="text" id="cand-name" required placeholder="e.g. Ayesha Khan"></label>
+          <label><span>Email</span><input type="email" id="cand-email" placeholder="candidate@email.com"></label>
+        </div>
+        <div class="form-grid-2">
+          <label><span>Job</span><select id="cand-job"></select></label>
+          <label><span>Stage</span><select id="cand-stage"></select></label>
+        </div>
+        <label><span>LinkedIn profile URL</span><input type="url" id="cand-profile" placeholder="https://www.linkedin.com/in/..."></label>
+        <label><span>Notes</span><textarea id="cand-notes" rows="3" placeholder="Interview notes, salary expectations, availability..."></textarea></label>
+        <div class="modal-footer modal-footer-split">
+          <button type="button" class="btn-text" id="cand-delete">Delete</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn-secondary" id="cand-hire"><i data-lucide="rocket" class="mini-icon"></i> Hire &amp; onboard</button>
+            <button type="submit" class="btn-primary">Save</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: New Job -->
+  <div id="job-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>New open role</h3>
+        <button class="modal-close" data-close-modal="job-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <p class="modal-sub">Use the same job title as your LinkedIn job post so applicant emails match it automatically.</p>
+      <form id="job-form" class="modal-form">
+        <label><span>Job title</span><input type="text" id="job-title" required placeholder="e.g. Senior React Developer"></label>
+        <label><span>Department</span><input type="text" id="job-department" placeholder="e.g. Engineering"></label>
+        <label><span>Default ClickUp project for hires</span><select id="job-project"></select></label>
+        <label><span>LinkedIn job post URL (optional)</span><input type="url" id="job-url" placeholder="https://www.linkedin.com/jobs/view/..."></label>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="job-modal">Cancel</button>
+          <button type="submit" class="btn-primary">Create role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ClickUp task detail -->
+  <div id="task-detail-modal" class="modal-backdrop" hidden>
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 id="td-title">Task</h3>
+        <button class="modal-close" data-close-modal="task-detail-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <p class="modal-sub" id="td-meta"></p>
+      <div class="filter-pills" id="td-status"></div>
+      <p class="td-desc" id="td-desc"></p>
+      <h4 class="td-section-title">Comments</h4>
+      <div id="td-comments" class="stack-list td-comments"></div>
+      <form id="td-comment-form" class="inline-form">
+        <input type="text" id="td-comment-input" placeholder="Write a comment…">
+        <button type="submit" class="btn-primary btn-sm">Comment</button>
+      </form>
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary btn-icon-text" id="td-open-clickup"><i data-lucide="external-link"></i><span>Open in ClickUp</span></button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: Command Palette (Ctrl+K) -->
   <div id="command-palette-modal" class="modal-backdrop" hidden>
     <div class="modal-card command-card">
@@ -789,5 +1049,6 @@
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
   <script src="toast.js"></script>
   <script src="renderer.js"></script>
+  <script src="views.js"></script>
 </body>
 </html>
