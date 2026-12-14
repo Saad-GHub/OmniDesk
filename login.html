@@ -198,7 +198,7 @@
         </label>
         <label class="remember-row"><input type="checkbox" id="login-remember"> <span>Keep me signed in on this PC</span></label>
         <button class="btn-primary" id="btn-login">Secure Login</button>
-        <div class="error-msg" id="login-error"><i data-lucide="circle-alert"></i><span>Invalid credentials. Please try again.</span></div>
+        <div class="error-msg" id="login-error"><i data-lucide="circle-alert"></i><span id="login-error-text">Invalid credentials. Please try again.</span></div>
         <div class="auth-divider">New to OmniDesk?</div>
         <p class="toggle-link" id="show-signup">New team member? <b>Create an account</b></p>
       </div>
@@ -226,7 +226,7 @@
         </label>
         <button class="btn-primary" id="btn-signup">Register Account</button>
         <div class="error-msg" id="signup-error"><i data-lucide="circle-alert"></i><span id="signup-error-text">Registration failed. Username may exist.</span></div>
-        <div class="success-msg" id="signup-success"><i data-lucide="circle-check"></i><span>Account created! You can now log in.</span></div>
+        <div class="success-msg" id="signup-success"><i data-lucide="circle-check"></i><span id="signup-success-text">Account created! You can now log in.</span></div>
         <div class="auth-divider">Already a member?</div>
         <p class="toggle-link" id="show-login"><b>Back to Login</b></p>
       </div>
@@ -235,6 +235,8 @@
     </div>
   </section>
 
+  <script src="node_modules/lucide/dist/umd/lucide.min.js"></script>
+  <script src="validation.js"></script>
   <script src="login.js"></script>
 </body>
 </html>

@@ -39,6 +39,17 @@ Declared in [`package.json`](package.json):
 
 ---
 
+## Security Model
+
+- Pages run with `contextIsolation`, `sandbox` and no Node integration. They reach the main process only through the allow-listed channels in `preload.js`.
+- Every IPC handler checks that the call comes from OmniDesk's own `login.html` / `index.html` in the main window. Navigation to other sites and new windows are blocked.
+- Roles are enforced in the main process: only an `Admin` can run the hiring pipeline or see every user's team row and audit log. Employees see only their own.
+- Sign-in locks a username after 5 failed attempts (30s, doubling up to 15 min, in memory until restart). Failed attempts are written to the audit log.
+- "Keep me signed in" lasts 14 days and stops working as soon as the password changes.
+- Disconnecting Gmail or Slack also revokes the token at the provider (LinkedIn/ClickUp: remove the app in their security settings).
+
+---
+
 ## Features
 
 - **Local Sign-In & Registration:** SQL Server-backed user accounts (`Users` table) with bcrypt-hashed passwords, signup validation with a strength meter, optional "Keep me signed in" (encrypted session), password change support, and role-based records.
@@ -63,7 +74,11 @@ Declared in [`package.json`](package.json):
 | [`index.html`](index.html) | Main workspace markup (sidebar navigation for Home, LinkedIn, ClickUp, Slack, Audit Log & Team, Profile) |
 | [`login.html`](login.html) | Local login and registration screen |
 | [`styles.css`](styles.css) | Dark/light themes and layout styling (palette includes `#0A0A0A`, `#007BA7`, `#FF2D95` with a dotted background) |
-| [`schema.sql`](schema.sql) | SQL Server script to create `OmniDeskDB`, `Users`, and `ActivityLogs`, and seed the `saad_admin` demo user |
+| [`schema.sql`](schema.sql) | SQL Server script to create `OmniDeskDB`, `Users`, and `ActivityLogs`, (no default admin account) |
+| [`preload.js`](preload.js) | Sandbox bridge: exposes only the allow-listed IPC channels to the pages (`window.omniIpc`) |
+| [`module-loader.js`](module-loader.js) | Tiny module registry for the sandboxed pages (`omniDefine` / `omniRequire`) |
+| [`security.js`](security.js) | Login lockout and remembered-session checks (expiry + password-change invalidation) |
+| [`validation.js`](validation.js) | Username/password rules shared by the main process and the login page |
 | [`auth.js`](auth.js) | Password hashing (bcrypt), legacy-password upgrade, and username/password validation |
 | [`login.js`](login.js) | Login & registration screen controller |
 | [`toast.js`](toast.js) | Toast notifications for status messages |
@@ -108,7 +123,7 @@ Declared in [`package.json`](package.json):
    ```
 
 6. Sign in using an account in `OmniDeskDB.dbo.Users` (or create one from the registration tab on the login screen).
-   - `schema.sql` seeds a demo admin account (`saad_admin`) only if that username does not already exist in `Users`.
+   - No default admin ships with OmniDesk. The **first account registered** on an empty database becomes the `Admin`; later accounts are `Employee`. Promote someone with `UPDATE Users SET Role = 'Admin' WHERE Username = '...'`.
 7. Open **Profile → Connected Accounts** to link Gmail, Slack, LinkedIn, or ClickUp, then use the provider tabs or **Sync** buttons.
 
 ---
@@ -151,7 +166,7 @@ OAUTH_REDIRECT_URI=https://localhost/omnidesk/oauth/callback
 
 ## Security & Known Limitations
 
-- **Password Storage:** New and changed passwords are stored as bcrypt hashes. Older plaintext rows (such as the `saad_admin` seed) still sign in and are upgraded to a hash automatically on first successful login.
+- **Password Storage:** New and changed passwords are stored as bcrypt hashes. Older plaintext rows (such as the old `saad_admin` seed — change that password if your database still has it) still sign in and are upgraded to a hash automatically on first successful login.
 - **DB Config:** SQL Server credentials are read from `.env` (`DB_*` variables), not from source code.
 - **Content Security Policy:** `login.html` and `index.html` ship a strict CSP (no inline scripts, no remote content in the renderer).
 - **Electron Renderer Settings:** `nodeIntegration: true` and `contextIsolation: false` are enabled in `main.js` for simplicity in a student demo; production Electron apps should use `contextIsolation: true` with a `preload` script.

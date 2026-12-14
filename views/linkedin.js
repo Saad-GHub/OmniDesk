@@ -1,3 +1,4 @@
+omniDefine('linkedin', function (module, require) {
 // LinkedIn page: candidate Kanban, open roles, LinkedIn inbox & alerts.
 // Data comes from LinkedIn notification emails in Gmail (handler: gmail-linkedin-feed),
 // plus candidates and roles the user adds by hand.
@@ -413,3 +414,4 @@ function onReady() {
 }
 
 module.exports = { bind, render, onReady, onSyncAll: () => syncFeed(false), openCandidate, STAGES };
+});

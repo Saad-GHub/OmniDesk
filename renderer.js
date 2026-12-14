@@ -1,5 +1,6 @@
-const { ipcRenderer } = require('electron');
-const lucide = require('lucide');
+// Runs sandboxed: IPC comes from preload.js (window.omniIpc), icons from the lucide UMD build.
+const { ipcRenderer } = omniRequire('electron');
+const lucide = omniRequire('lucide');
 
 function createDefaultWorkspace() {
   return {

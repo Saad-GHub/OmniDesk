@@ -23,14 +23,10 @@ BEGIN
 END
 GO
 
--- Demo seed: stored as plaintext here, OmniDesk replaces it with a bcrypt hash
--- automatically the first time this user signs in.
-IF NOT EXISTS (SELECT * FROM Users WHERE Username = 'saad_admin')
-BEGIN
-    INSERT INTO Users (Username, PasswordHash, Role) 
-    VALUES ('saad_admin', 'workspace2026', 'Admin');
-END
-GO
+-- No default admin account ships with OmniDesk (a known password in the repo would
+-- let anyone sign in). The FIRST account registered from the login screen on an
+-- empty database becomes the Admin. To promote someone later, run:
+--   UPDATE Users SET Role = 'Admin' WHERE Username = '<their-username>';
 
 IF NOT EXISTS (SELECT * FROM sysobjects WHERE name='ActivityLogs' AND xtype='U')
 BEGIN

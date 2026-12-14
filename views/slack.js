@@ -1,3 +1,4 @@
+omniDefine('slack', function (module, require) {
 // Slack page additions: channel chat (read + post), members directory, onboarding tracker.
 const { h, icon, avatar, toast, openExternal, empty, timeAgo } = require('./shared');
 
@@ -179,3 +180,4 @@ function render() {
 }
 
 module.exports = { bind, render };
+});

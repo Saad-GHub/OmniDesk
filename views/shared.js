@@ -1,3 +1,4 @@
+omniDefine('shared', function (module, require) {
 // Small DOM helpers shared by the workspace views.
 const lucide = require('lucide');
 
@@ -125,3 +126,4 @@ function setActivePill(group, button) {
 }
 
 module.exports = { friendlyError, h, icon, brand, avatar, initials, timeAgo, toast, openExternal, gmailUrl, empty, dropZone, draggable, setActivePill };
+});

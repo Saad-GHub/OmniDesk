@@ -5,6 +5,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const auth = require('./auth');
+const security = require('./security');
 const { buildLinkedInFeed } = require('./linkedin-email');
 
 loadEnvFile();
@@ -86,11 +87,13 @@ function getSessionPath() {
   return path.join(app.getPath('userData'), 'session.dat');
 }
 
-function saveSession(user) {
+// The session file holds a fingerprint of the password hash and an expiry date,
+// so it stops working after 14 days or as soon as the password changes.
+function saveSession(user, storedHash) {
   try {
     if (!safeStorage.isEncryptionAvailable()) return;
     fs.mkdirSync(app.getPath('userData'), { recursive: true });
-    fs.writeFileSync(getSessionPath(), safeStorage.encryptString(JSON.stringify({ id: user.id, username: user.username })));
+    fs.writeFileSync(getSessionPath(), safeStorage.encryptString(JSON.stringify(security.createSessionRecord(user, storedHash))));
   } catch (error) {
     console.error('Could not save session:', error.message);
   }
@@ -108,9 +111,9 @@ async function restoreSession() {
     const request = new sql.Request();
     request.input('userId', sql.Int, saved.id);
     request.input('username', sql.VarChar, saved.username);
-    const result = await request.query('SELECT UserID, Username, Role FROM Users WHERE UserID = @userId AND Username = @username');
-    if (!result.recordset.length) { clearSession(); return false; }
+    const result = await request.query('SELECT UserID, Username, Role, PasswordHash FROM Users WHERE UserID = @userId AND Username = @username');
     const row = result.recordset[0];
+    if (!security.isSessionValid(saved, row)) { clearSession(); return false; }
     currentUser = { id: row.UserID, username: row.Username, role: row.Role || 'Employee' };
     await recordActivity('auth', 'Session restored', `Role: ${currentUser.role}`);
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadFile('index.html');
@@ -135,6 +138,45 @@ async function recordActivity(category, title, details = '') {
   }
 }
 
+// --- IPC guards ---
+const APP_PAGES = new Set(['login.html', 'index.html']);
+
+function isAppPageUrl(rawUrl) {
+  try {
+    const url = new URL(rawUrl);
+    if (url.protocol !== 'file:') return false;
+    const filePath = path.normalize(decodeURIComponent(url.pathname).replace(/^\/([A-Za-z]:)/, '$1'));
+    return path.dirname(filePath).toLowerCase() === path.normalize(__dirname).toLowerCase() && APP_PAGES.has(path.basename(filePath));
+  } catch {
+    return false;
+  }
+}
+
+/** Only OmniDesk's own pages in the main window may call the main process. */
+function assertTrustedSender(event) {
+  const frameUrl = event.senderFrame?.url || '';
+  if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents || !isAppPageUrl(frameUrl)) {
+    throw new Error('Blocked IPC request from an untrusted page.');
+  }
+}
+
+function handle(channel, listener) {
+  ipcMain.handle(channel, (event, ...args) => {
+    assertTrustedSender(event);
+    return listener(event, ...args);
+  });
+}
+
+function requireUser() {
+  if (!currentUser) throw new Error('Please sign in to OmniDesk first.');
+  return currentUser;
+}
+
+function requireAdmin() {
+  if (requireUser().role !== 'Admin') throw new Error('Only an Admin can do this.');
+  return currentUser;
+}
+
 function createWindow() {
   const appIcon = path.join(__dirname, 'omnidesk.ico');
   mainWindow = new BrowserWindow({
@@ -142,11 +184,20 @@ function createWindow() {
     height: 900,
     icon: appIcon,
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true
     }
   });
   mainWindow.setIcon(appIcon);
+  // The workspace only ever shows its own local pages: block navigation away
+  // from them and never open new windows from page content.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!isAppPageUrl(url)) event.preventDefault();
+  });
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   // Loads the login window first
   mainWindow.loadFile('login.html');
 }
@@ -169,15 +220,40 @@ app.on('window-all-closed', () => {
 });
 
 // --- Authentication (Login/Signup) ---
-ipcMain.on('attempt-login', async (event, credentials) => {
+const loginLimiter = security.createLoginLimiter();
+// Compared against when the username does not exist, so both cases take bcrypt time.
+const DUMMY_HASH = '$2b$10$3QZ/jz2.QdO3/JfBt8Ujq.SLK2AxpFrq4jiEyHvLXLbdtRfoUFTIK';
+
+function onTrusted(channel, listener) {
+  ipcMain.on(channel, (event, ...args) => {
+    try { assertTrustedSender(event); } catch { return; }
+    listener(event, ...args);
+  });
+}
+
+onTrusted('attempt-login', async (event, credentials) => {
+  const username = String(credentials?.username || '').trim().slice(0, 50);
+  const password = String(credentials?.password || '').slice(0, 200);
+  const waitMs = loginLimiter.lockRemaining(username);
+  if (waitMs) {
+    event.reply('login-response', { success: false, error: `Too many failed attempts. Try again in ${Math.ceil(waitMs / 1000)} seconds.` });
+    return;
+  }
   try {
+    if (!(await connectDB())) {
+      dbReady = null; // allow a retry on the next attempt
+      event.reply('login-response', { success: false, error: 'Cannot reach the OmniDesk database. Check that SQL Server is running and .env is correct.' });
+      return;
+    }
     const request = new sql.Request();
-    request.input('userParam', sql.VarChar, credentials.username);
-    const result = await request.query('SELECT * FROM Users WHERE Username = @userParam');
+    request.input('userParam', sql.VarChar, username);
+    const result = await request.query('SELECT UserID, Username, Role, PasswordHash FROM Users WHERE Username = @userParam');
     const row = result.recordset[0];
-    const check = row ? await auth.verifyPassword(String(credentials.password || ''), row.PasswordHash) : { valid: false };
+    const check = row ? await auth.verifyPassword(password, row.PasswordHash) : (await auth.verifyPassword(password, DUMMY_HASH), { valid: false });
 
     if (check.valid) {
+      loginLimiter.recordSuccess(username);
+      let storedHash = row.PasswordHash;
       currentUser = {
         id: row.UserID,
         username: row.Username,
@@ -188,25 +264,33 @@ ipcMain.on('attempt-login', async (event, credentials) => {
         try {
           const upgrade = new sql.Request();
           upgrade.input('userId', sql.Int, row.UserID);
-          upgrade.input('hash', sql.VarChar, await auth.hashPassword(credentials.password));
+          const upgradedHash = await auth.hashPassword(password);
+          upgrade.input('hash', sql.VarChar, upgradedHash);
           await upgrade.query('UPDATE Users SET PasswordHash = @hash WHERE UserID = @userId');
+          storedHash = upgradedHash;
         } catch (error) {
           console.error('Password hash upgrade failed:', error.message);
         }
       }
-      if (credentials.remember) saveSession(currentUser); else clearSession();
+      if (credentials?.remember) saveSession(currentUser, storedHash); else clearSession();
       await recordActivity('auth', 'Signed in to OmniDesk', `Role: ${currentUser.role}`);
       event.reply('login-response', { success: true });
       mainWindow.loadFile('index.html'); 
     } else {
-      event.reply('login-response', { success: false });
+      const entry = loginLimiter.recordFailure(username);
+      const locked = loginLimiter.lockRemaining(username);
+      await recordActivity('auth', 'Failed sign-in attempt', `Username: ${username} · attempt ${entry.failures}`);
+      event.reply('login-response', {
+        success: false,
+        error: locked ? `Too many failed attempts. Try again in ${Math.ceil(locked / 1000)} seconds.` : undefined
+      });
     }
-  } catch (err) {
-    event.reply('login-response', { success: false });
+  } catch {
+    event.reply('login-response', { success: false, error: 'Sign-in failed because of a database error. Please try again.' });
   }
 });
 
-ipcMain.on('attempt-signup', async (event, credentials) => {
+onTrusted('attempt-signup', async (event, credentials) => {
   const validationError = auth.validateUsername(credentials?.username) || auth.validatePassword(credentials?.password);
   if (validationError) {
     event.reply('signup-response', { success: false, error: validationError });
@@ -216,8 +300,14 @@ ipcMain.on('attempt-signup', async (event, credentials) => {
     const request = new sql.Request();
     request.input('newUser', sql.VarChar, credentials.username);
     request.input('newPass', sql.VarChar, await auth.hashPassword(credentials.password));
-    await request.query("INSERT INTO Users (Username, PasswordHash, Role) VALUES (@newUser, @newPass, 'Employee')");
-    event.reply('signup-response', { success: true });
+    // The first account on a fresh database becomes the Admin (no default admin password
+    // ships in schema.sql); everyone after that registers as an Employee.
+    const inserted = await request.query(`
+      INSERT INTO Users (Username, PasswordHash, Role)
+      OUTPUT INSERTED.Role
+      VALUES (@newUser, @newPass, CASE WHEN EXISTS (SELECT 1 FROM Users WHERE Role = 'Admin') THEN 'Employee' ELSE 'Admin' END)`);
+    const role = inserted.recordset?.[0]?.Role || 'Employee';
+    event.reply('signup-response', { success: true, role });
   } catch (err) {
     const duplicate = /UNIQUE|duplicate/i.test(err.message);
     event.reply('signup-response', { success: false, error: duplicate ? 'That username is already taken.' : 'Registration failed. Please try again.' });
@@ -226,8 +316,8 @@ ipcMain.on('attempt-signup', async (event, credentials) => {
 
 const OAUTH_REDIRECT_URI = process.env.OAUTH_REDIRECT_URI || 'https://localhost/omnidesk/oauth/callback';
 
-ipcMain.handle('change-password', async (_event, { currentPassword, newPassword }) => {
-  if (!currentUser) throw new Error('Please sign in first.');
+handle('change-password', async (_event, { currentPassword, newPassword }) => {
+  requireUser();
   if (!currentPassword || !newPassword) throw new Error('Both current and new passwords are required.');
   const passwordError = auth.validatePassword(newPassword);
   if (passwordError) throw new Error(passwordError);
@@ -238,12 +328,17 @@ ipcMain.handle('change-password', async (_event, { currentPassword, newPassword 
   if (!check.valid) throw new Error('Current password is incorrect.');
   const updateReq = new sql.Request();
   updateReq.input('userId', sql.Int, currentUser.id);
-  updateReq.input('newPass', sql.VarChar, await auth.hashPassword(newPassword));
+  const newHash = await auth.hashPassword(newPassword);
+  updateReq.input('newPass', sql.VarChar, newHash);
   await updateReq.query('UPDATE Users SET PasswordHash = @newPass WHERE UserID = @userId');
+  // Old remembered sessions no longer match the new hash; keep this device signed in.
+  if (fs.existsSync(getSessionPath())) saveSession(currentUser, newHash);
+  await recordActivity('auth', 'Changed password', '');
   return { updated: true };
 });
 
-ipcMain.handle('logout-user', async () => {
+handle('logout-user', async () => {
+  if (currentUser) await recordActivity('auth', 'Signed out', '');
   currentUser = null;
   clearSession();
   if (mainWindow && !mainWindow.isDestroyed()) {
@@ -732,18 +827,48 @@ async function refreshAccountIdentities() {
   return { username: currentUser?.username, role: currentUser?.role || 'Employee', accounts: publicAccounts(connected) };
 }
 
-ipcMain.handle('connect-account', async (_event, provider) => {
+handle('connect-account', async (_event, provider) => {
   const res = await connectAccount(provider);
   await recordActivity('oauth', `Connected ${provider}`, res.account?.email || res.account?.name || '');
   return res;
 });
-ipcMain.handle('get-connected-accounts', async () => refreshAccountIdentities());
-ipcMain.handle('disconnect-account', async (_event, provider) => {
+handle('get-connected-accounts', async () => refreshAccountIdentities());
+// Best-effort revoke at the provider so a disconnected token stops working there too.
+// LinkedIn and ClickUp offer no public revoke endpoint: users remove the app in
+// their provider security settings.
+async function revokeProviderToken(provider, tokenSet) {
+  const token = tokenSet?.refresh_token || tokenSet?.access_token;
+  if (!token) return 'no token';
+  const signal = AbortSignal.timeout(8000);
+  try {
+    if (provider === 'gmail') {
+      const response = await fetch('https://oauth2.googleapis.com/revoke', {
+        method: 'POST', signal,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ token })
+      });
+      return response.ok ? 'revoked at Google' : `Google revoke failed (${response.status})`;
+    }
+    if (provider === 'slack') {
+      await apiJson('https://slack.com/api/auth.revoke', tokenSet.access_token, { method: 'POST', signal });
+      return 'revoked at Slack';
+    }
+    return 'remove access in the provider settings';
+  } catch (error) {
+    return `revoke failed: ${error.message}`;
+  }
+}
+
+handle('disconnect-account', async (_event, provider) => {
+  const user = requireUser();
+  if (!providers[provider]) throw new Error('Unknown account provider.');
   const accounts = readAccounts();
-  const localUserId = String(currentUser.id);
+  const localUserId = String(user.id);
+  const saved = accounts[localUserId]?.[provider];
+  const revokeNote = saved ? await revokeProviderToken(provider, saved.tokenSet) : 'not connected';
   if (accounts[localUserId]) delete accounts[localUserId][provider];
   writeAccounts(accounts);
-  await recordActivity('oauth', `Disconnected ${provider}`, 'Removed local token');
+  await recordActivity('oauth', `Disconnected ${provider}`, `Removed local token · ${revokeNote}`);
   return publicAccounts(userAccounts(accounts));
 });
 
@@ -766,7 +891,7 @@ function extractCandidateFromEmail(email) {
   };
 }
 
-ipcMain.handle('sync-gmail', async () => {
+handle('sync-gmail', async () => {
   const accounts = readAccounts();
   const saved = userAccounts(accounts).gmail;
   if (!saved) throw new Error('Connect Gmail from Profile first.');
@@ -783,25 +908,38 @@ ipcMain.handle('sync-gmail', async () => {
   return { emails, detectedCandidates, unreadCount: emails.filter(email => email.unread).length, syncedAt: saved.syncedAt };
 });
 
-ipcMain.handle('get-activity-logs', async () => {
+// Admins see everyone's activity; employees only see their own.
+handle('get-activity-logs', async () => {
+  const user = requireUser();
   try {
     const req = new sql.Request();
-    const res = await req.query('SELECT TOP 30 LogID, Username, Category, ActionTitle, Details, CreatedAt FROM ActivityLogs ORDER BY CreatedAt DESC, LogID DESC');
+    const isAdmin = user.role === 'Admin';
+    if (!isAdmin) req.input('userId', sql.Int, user.id);
+    const res = await req.query(`SELECT TOP 30 LogID, Username, Category, ActionTitle, Details, CreatedAt FROM ActivityLogs
+      ${isAdmin ? '' : 'WHERE UserID = @userId'} ORDER BY CreatedAt DESC, LogID DESC`);
     return res.recordset || [];
   } catch {
     return [];
   }
 });
 
-ipcMain.handle('log-activity', async (_event, { category, title, details }) => {
-  await recordActivity(category, title, details);
+// Pages may only write their own action types; auth/oauth entries come from the main process.
+const PAGE_LOG_CATEGORIES = new Set(['pipeline', 'clickup', 'slack', 'gmail', 'linkedin', 'workspace']);
+handle('log-activity', async (_event, { category, title, details } = {}) => {
+  requireUser();
+  if (!PAGE_LOG_CATEGORIES.has(category)) throw new Error('Unsupported activity category.');
+  await recordActivity(category, String(title || '').trim() || 'Activity', details);
   return { logged: true };
 });
 
-ipcMain.handle('get-team-users', async () => {
+// Admins get the full team list; employees only get their own row.
+handle('get-team-users', async () => {
+  const user = requireUser();
   try {
     const req = new sql.Request();
-    const res = await req.query('SELECT UserID, Username, Role, CreatedAt FROM Users ORDER BY UserID ASC');
+    const isAdmin = user.role === 'Admin';
+    if (!isAdmin) req.input('userId', sql.Int, user.id);
+    const res = await req.query(`SELECT UserID, Username, Role, CreatedAt FROM Users ${isAdmin ? '' : 'WHERE UserID = @userId'} ORDER BY UserID ASC`);
     return res.recordset || [];
   } catch {
     return [];
@@ -813,7 +951,7 @@ function getWorkspaceStatePath() {
   return path.join(app.getPath('userData'), `workspace-state-${currentUser.id}.json`);
 }
 
-ipcMain.handle('get-workspace-state', async () => {
+handle('get-workspace-state', async () => {
   try {
     const filePath = getWorkspaceStatePath();
     if (!fs.existsSync(filePath)) return null;
@@ -823,7 +961,10 @@ ipcMain.handle('get-workspace-state', async () => {
   }
 });
 
-ipcMain.handle('save-workspace-state', async (_event, state) => {
+const MAX_WORKSPACE_STATE_BYTES = 5 * 1024 * 1024;
+handle('save-workspace-state', async (_event, state) => {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('Invalid workspace state.');
+  if (Buffer.byteLength(JSON.stringify(state), 'utf8') > MAX_WORKSPACE_STATE_BYTES) throw new Error('Workspace state is too large to save.');
   const filePath = getWorkspaceStatePath();
   fs.mkdirSync(app.getPath('userData'), { recursive: true });
   const tempPath = `${filePath}.tmp`;
@@ -832,7 +973,7 @@ ipcMain.handle('save-workspace-state', async (_event, state) => {
   return { saved: true };
 });
 
-ipcMain.handle('sync-clickup', async () => {
+handle('sync-clickup', async () => {
   const accounts = readAccounts();
   const saved = userAccounts(accounts).clickup;
   if (!saved) throw new Error('Connect ClickUp from Profile first.');
@@ -896,8 +1037,15 @@ ipcMain.handle('sync-clickup', async () => {
   return { teams: teams.map(t => ({ id: t.id, name: t.name })), projects, members, tasks, syncedAt: new Date().toISOString() };
 });
 
-ipcMain.handle('execute-hiring-pipeline', async (_event, payload) => {
-  const { candidateName, candidateEmail, candidateRole, clickupTargetId, addToSlack, slackChannelId } = payload;
+handle('execute-hiring-pipeline', async (_event, payload = {}) => {
+  requireAdmin();
+  const clean = (value, max) => String(value || '').trim().slice(0, max);
+  const candidateName = clean(payload.candidateName, 100);
+  const candidateEmail = clean(payload.candidateEmail, 254);
+  const candidateRole = clean(payload.candidateRole, 100);
+  const { clickupTargetId, addToSlack, slackChannelId } = payload;
+  if (!candidateName) throw new Error('Candidate name is required.');
+  if (candidateEmail && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(candidateEmail)) throw new Error('Candidate email is not valid.');
   const accounts = readAccounts();
   const cuSaved = userAccounts(accounts).clickup;
   const slSaved = userAccounts(accounts).slack;
@@ -1007,7 +1155,7 @@ ipcMain.handle('execute-hiring-pipeline', async (_event, payload) => {
   return report;
 });
 
-ipcMain.handle('update-clickup-task', async (_event, { taskId, comment }) => {
+handle('update-clickup-task', async (_event, { taskId, comment }) => {
   const accounts = readAccounts();
   const saved = userAccounts(accounts).clickup;
   if (!saved || !String(taskId).startsWith('cu-')) return { updated: false };
@@ -1023,7 +1171,7 @@ ipcMain.handle('update-clickup-task', async (_event, { taskId, comment }) => {
   return { updated: true };
 });
 
-ipcMain.handle('sync-slack', async () => {
+handle('sync-slack', async () => {
   const accounts = readAccounts();
   const saved = userAccounts(accounts).slack;
   if (!saved) throw new Error('Connect Slack from Profile first.');
@@ -1109,13 +1257,13 @@ async function gmailFetchList(query, maxResults) {
 }
 
 // Gmail tab: list messages for a search query (read-only scope).
-ipcMain.handle('gmail-list', async (_event, { query = 'in:inbox', maxResults = 25 } = {}) => {
+handle('gmail-list', async (_event, { query = 'in:inbox', maxResults = 25 } = {}) => {
   const emails = await gmailFetchList(String(query).slice(0, 300), maxResults);
   return { emails, syncedAt: new Date().toISOString() };
 });
 
 // LinkedIn page: applicants / messages / alerts parsed from LinkedIn notification emails.
-ipcMain.handle('gmail-linkedin-feed', async (_event, { days = 60 } = {}) => {
+handle('gmail-linkedin-feed', async (_event, { days = 60 } = {}) => {
   const safeDays = Math.min(Math.max(Number(days) || 60, 1), 365);
   const emails = await gmailFetchList(`from:linkedin.com newer_than:${safeDays}d`, 60);
   return { ...buildLinkedInFeed(emails), scanned: emails.length, syncedAt: new Date().toISOString() };
@@ -1136,7 +1284,7 @@ async function slackUserName(token, userId) {
   return name;
 }
 
-ipcMain.handle('slack-channel-history', async (_event, { channelId, limit = 25 } = {}) => {
+handle('slack-channel-history', async (_event, { channelId, limit = 25 } = {}) => {
   if (!String(channelId || '').startsWith('sl-')) return { messages: [], live: false };
   const { saved } = requireSaved('slack');
   const token = saved.tokenSet.access_token;
@@ -1159,7 +1307,7 @@ ipcMain.handle('slack-channel-history', async (_event, { channelId, limit = 25 }
 });
 
 // Slack: post a message to a live channel as the connected user (needs chat:write).
-ipcMain.handle('slack-post-message', async (_event, { channelId, text } = {}) => {
+handle('slack-post-message', async (_event, { channelId, text } = {}) => {
   const message = String(text || '').trim().slice(0, 3000);
   if (!message) throw new Error('Message is empty.');
   if (!String(channelId || '').startsWith('sl-')) return { posted: false, live: false };
@@ -1187,7 +1335,7 @@ function pickClickUpStatus(statuses, target) {
   return list.find(s => s.type === 'open') || byName(/to ?do|open|backlog/i) || list[0];
 }
 
-ipcMain.handle('clickup-set-task-status', async (_event, { taskId, status } = {}) => {
+handle('clickup-set-task-status', async (_event, { taskId, status } = {}) => {
   if (!String(taskId || '').startsWith('cu-') || !['todo', 'in-progress', 'completed'].includes(status)) return { updated: false };
   const { saved } = requireSaved('clickup');
   const token = saved.tokenSet.access_token;
@@ -1206,7 +1354,7 @@ ipcMain.handle('clickup-set-task-status', async (_event, { taskId, status } = {}
 });
 
 // ClickUp: read a live task's comments.
-ipcMain.handle('clickup-task-comments', async (_event, { taskId } = {}) => {
+handle('clickup-task-comments', async (_event, { taskId } = {}) => {
   if (!String(taskId || '').startsWith('cu-')) return { comments: [], live: false };
   const { saved } = requireSaved('clickup');
   const res = await apiJson(`https://api.clickup.com/api/v2/task/${encodeURIComponent(String(taskId).slice(3))}/comment`, saved.tokenSet.access_token);
@@ -1223,7 +1371,7 @@ ipcMain.handle('clickup-task-comments', async (_event, { taskId } = {}) => {
 
 // Open a provider page in the user's browser (allow-listed hosts only).
 const EXTERNAL_HOSTS = ['linkedin.com', 'mail.google.com', 'clickup.com', 'slack.com'];
-ipcMain.handle('open-external', async (_event, url) => {
+handle('open-external', async (_event, url) => {
   let parsed;
   try { parsed = new URL(String(url)); } catch { return { opened: false }; }
   const allowed = parsed.protocol === 'https:' && EXTERNAL_HOSTS.some(h => parsed.hostname === h || parsed.hostname.endsWith(`.${h}`));

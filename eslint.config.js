@@ -10,8 +10,9 @@ module.exports = [
     languageOptions: {
       ecmaVersion: 2023,
       sourceType: 'commonjs',
-      // Electron renderer runs with nodeIntegration, so browser + node globals both apply.
-      globals: { ...globals.node, ...globals.browser }
+      // Main process files use Node; the sandboxed pages use browser globals plus
+      // the small module registry from module-loader.js.
+      globals: { ...globals.node, ...globals.browser, omniDefine: 'readonly', omniRequire: 'readonly' }
     },
     rules: {
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrors: 'none' }],

@@ -2,11 +2,11 @@
 // read its state through window.omni, and re-render whenever renderer.js renders.
 (function () {
   const modules = {
-    overview: require('./views/overview'),
-    linkedin: require('./views/linkedin'),
-    clickup: require('./views/clickup'),
-    slack: require('./views/slack'),
-    gmail: require('./views/gmail')
+    overview: omniRequire('./views/overview'),
+    linkedin: omniRequire('./views/linkedin'),
+    clickup: omniRequire('./views/clickup'),
+    slack: omniRequire('./views/slack'),
+    gmail: omniRequire('./views/gmail')
   };
   const list = Object.values(modules);
 

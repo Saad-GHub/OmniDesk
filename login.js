@@ -1,7 +1,8 @@
 // Login / registration screen controller (moved out of login.html so a strict CSP can apply).
-const { ipcRenderer } = require('electron');
-const lucide = require('lucide');
-const auth = require('./auth');
+// Runs sandboxed: IPC comes from preload.js (window.omniIpc), icons from the lucide UMD build.
+const ipcRenderer = window.omniIpc;
+const lucide = window.lucide;
+const auth = window.omniValidation;
 
 document.documentElement.setAttribute('data-theme', localStorage.getItem('omnidesk-theme') || 'dark');
 
@@ -96,6 +97,7 @@ ipcRenderer.on('login-response', (event, response) => {
     document.getElementById('btn-login').innerText = 'Loading...';
   } else {
     document.getElementById('btn-login').innerText = 'Secure Login';
+    document.getElementById('login-error-text').textContent = response.error || 'Invalid credentials. Please try again.';
     document.getElementById('login-error').style.display = 'block';
   }
 });
@@ -122,6 +124,9 @@ ipcRenderer.on('signup-response', (event, response) => {
   document.getElementById('btn-signup').innerText = 'Register Account';
   if (response.success) {
     document.getElementById('signup-error').style.display = 'none';
+    document.getElementById('signup-success-text').textContent = response.role === 'Admin'
+      ? 'Admin account created (first user on this database). You can now log in.'
+      : 'Account created! You can now log in.';
     document.getElementById('signup-success').style.display = 'block';
     document.getElementById('signup-username').value = '';
     document.getElementById('signup-password').value = '';

@@ -1,3 +1,4 @@
+omniDefine('clickup', function (module, require) {
 // ClickUp page additions: Kanban board with drag-to-update, task detail (comments),
 // team workload and the urgent/high priority list.
 const { h, icon, avatar, toast, openExternal, empty, dropZone, draggable, setActivePill } = require('./shared');
@@ -226,3 +227,4 @@ function render() {
 }
 
 module.exports = { bind, render, setTaskStatus, openTaskDetail };
+});

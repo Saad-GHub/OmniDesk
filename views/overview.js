@@ -1,3 +1,4 @@
+omniDefine('overview', function (module, require) {
 // Home page additions: "Needs your attention" feed and the hiring-pipeline stage bar.
 const { h, icon, brand, timeAgo } = require('./shared');
 
@@ -110,3 +111,4 @@ function render() {
 }
 
 module.exports = { bind, render };
+});

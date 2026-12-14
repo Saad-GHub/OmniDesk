@@ -1,3 +1,4 @@
+omniDefine('gmail', function (module, require) {
 // Gmail tab: read-only inbox with filters/search, and one-click "make candidate" / "make task".
 const { friendlyError, h, icon, toast, openExternal, gmailUrl, empty, timeAgo, setActivePill } = require('./shared');
 
@@ -136,3 +137,4 @@ function onReady() {
 }
 
 module.exports = { bind, render, onReady, onSyncAll: () => load(query) };
+});

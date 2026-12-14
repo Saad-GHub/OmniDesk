@@ -35,7 +35,11 @@
     },
     "files": [
       "main.js",
+      "preload.js",
+      "module-loader.js",
       "auth.js",
+      "validation.js",
+      "security.js",
       "renderer.js",
       "login.js",
       "toast.js",
