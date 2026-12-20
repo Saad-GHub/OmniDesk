@@ -13,11 +13,15 @@ function renderThemeIcon() {
   lucide.createIcons({ icons: lucide.icons });
 }
 renderThemeIcon();
-document.getElementById('auth-theme-toggle').addEventListener('click', () => {
+document.getElementById('auth-theme-toggle').addEventListener('click', event => {
   const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
-  document.documentElement.setAttribute('data-theme', next);
-  localStorage.setItem('omnidesk-theme', next);
-  renderThemeIcon();
+  const apply = () => {
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('omnidesk-theme', next);
+    renderThemeIcon();
+  };
+  if (window.omniMotion) window.omniMotion.themeWipe(event.currentTarget, apply);
+  else apply();
 });
 document.querySelectorAll('.peek-btn').forEach(btn => {
   btn.addEventListener('click', (e) => {

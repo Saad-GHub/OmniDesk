@@ -1,6 +1,6 @@
 omniDefine('gmail', function (module, require) {
 // Gmail tab: read-only inbox with filters/search, and one-click "make candidate" / "make task".
-const { friendlyError, h, icon, toast, openExternal, gmailUrl, empty, timeAgo, setActivePill } = require('./shared');
+const { friendlyError, h, icon, toast, openExternal, gmailUrl, empty, skeleton, timeAgo, setActivePill } = require('./shared');
 
 const HIRING_QUERY = '(application OR applied OR applicant OR interview OR resume OR CV OR hiring OR candidate) newer_than:90d';
 const HIRING_RE = /application|applied|applicant|interview|resume|\bcv\b|hiring|candidate|offer letter/i;
@@ -28,6 +28,7 @@ async function load(q = query) {
   if (!connected() || loading) { render(); return; }
   loading = true;
   error = '';
+  document.getElementById('btn-gm-refresh')?.classList.add('is-loading');
   render();
   try {
     const res = await omni().invoke('gmail-list', { query: q === 'hiring' ? HIRING_QUERY : q, maxResults: 30 });
@@ -42,6 +43,7 @@ async function load(q = query) {
     error = friendlyError(err) || 'Gmail request failed.';
   } finally {
     loading = false;
+    document.getElementById('btn-gm-refresh')?.classList.remove('is-loading');
     render();
   }
 }
@@ -104,7 +106,7 @@ function render() {
   document.getElementById('gm-stat-sync-sub').textContent = loading ? 'Syncing…' : lastSync ? `${emails.length} emails in this view` : 'Not synced yet';
 
   if (!connected()) list.replaceChildren(empty('Connect Gmail in Profile → Connected Accounts to see your inbox here.'));
-  else if (loading && !emails.length) list.replaceChildren(empty('Loading your inbox…'));
+  else if (loading && !emails.length) list.replaceChildren(skeleton(5, 'Loading your inbox…'));
   else if (error) list.replaceChildren(empty(error));
   else if (!emails.length) list.replaceChildren(empty('No emails match this view.'));
   else list.replaceChildren(...emails.map(row));

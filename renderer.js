@@ -46,9 +46,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   applyTheme(localStorage.getItem('omnidesk-theme') || 'dark');
-  document.getElementById('btn-theme-toggle').addEventListener('click', () => {
+  document.getElementById('btn-theme-toggle').addEventListener('click', event => {
     const current = document.documentElement.getAttribute('data-theme') || 'dark';
-    applyTheme(current === 'light' ? 'dark' : 'light');
+    const next = current === 'light' ? 'dark' : 'light';
+    // Dark-mode wipe: the new theme spreads out from the toggle (motion.js).
+    if (window.omniMotion) window.omniMotion.themeWipe(event.currentTarget, () => applyTheme(next));
+    else applyTheme(next);
   });
   let workspace = createDefaultWorkspace();
   let connectedAccounts = {};

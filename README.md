@@ -81,7 +81,8 @@ Declared in [`package.json`](package.json):
 | [`validation.js`](validation.js) | Username/password rules shared by the main process and the login page |
 | [`auth.js`](auth.js) | Password hashing (bcrypt), legacy-password upgrade, and username/password validation |
 | [`login.js`](login.js) | Login & registration screen controller |
-| [`toast.js`](toast.js) | Toast notifications for status messages |
+| [`toast.js`](toast.js) | Toast notifications for status messages (stacked pile that fans out on hover, drawn success tick) |
+| [`motion.js`](motion.js) | Interface motion: theme wipe, number odometer, hold-to-confirm, button→progress, Kanban drag lift, skeleton reveal, collapse-out. Respects “Reduce motion” (Windows setting or Profile → Notifications) |
 | [`test/`](test) | Unit tests (`npm test`, Node's built-in test runner) |
 | [`package.json`](package.json) | Dependencies plus `start`, `test`, `lint`, `format`, `dist` scripts and the `electron-builder` installer config |
 | [`.env.example`](.env.example) | Template listing all supported OAuth environment variables |

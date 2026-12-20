@@ -98,6 +98,17 @@ function empty(text) {
   return h('p', { class: 'inbox-empty', text });
 }
 
+/** Shimmering placeholder rows shown while a list loads (motion.js reveals the real rows). */
+function skeleton(rows = 4, label = 'Loading…') {
+  const list = h('div', { class: 'skeleton-list', role: 'status', 'aria-label': label });
+  for (let i = 0; i < rows; i++) {
+    list.append(h('div', { class: 'skeleton-row' },
+      h('span', { class: 'skeleton-avatar' }),
+      h('span', { class: 'skeleton-lines' }, h('span', { class: 'skeleton-line' }), h('span', { class: 'skeleton-line short' }))));
+  }
+  return list;
+}
+
 /** Wire a column (or any element) as a drop target for draggable cards. */
 function dropZone(el, onDrop) {
   el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drag-over'); });
@@ -112,6 +123,7 @@ function dropZone(el, onDrop) {
 
 function draggable(el, id) {
   el.draggable = true;
+  el.dataset.dragId = id;
   el.addEventListener('dragstart', e => {
     e.dataTransfer.setData('text/plain', id);
     e.dataTransfer.effectAllowed = 'move';
@@ -125,5 +137,5 @@ function setActivePill(group, button) {
   group.querySelectorAll('.filter-pill').forEach(b => b.classList.toggle('active', b === button));
 }
 
-module.exports = { friendlyError, h, icon, brand, avatar, initials, timeAgo, toast, openExternal, gmailUrl, empty, dropZone, draggable, setActivePill };
+module.exports = { friendlyError, h, icon, brand, avatar, initials, timeAgo, toast, openExternal, gmailUrl, empty, skeleton, dropZone, draggable, setActivePill };
 });

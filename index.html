@@ -249,7 +249,7 @@
             <h3>App Notifications</h3>
             <div class="sub-row-actions">
               <button class="btn-text" id="btn-mark-all-read">Mark all read</button>
-              <button class="btn-text" id="btn-clear-notifs">Clear</button>
+              <button class="btn-text" id="btn-clear-notifs" data-collapse="#home-notifications-list, #drawer-notifications-list">Clear</button>
             </div>
           </div>
           <div class="filter-pills" id="home-notif-filters">
@@ -737,6 +737,16 @@
             <p class="accounts-intro">Choose which apps can send notifications and alerts inside OmniDesk.</p>
             <div class="settings-row">
               <div class="settings-info">
+                <h4>Reduce motion</h4>
+                <p>Turn off interface animations (number rolls, theme wipe, card lift). Follows your Windows setting until you change it here.</p>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="pref-reduce-motion">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="settings-row">
+              <div class="settings-info">
                 <h4>LinkedIn Notifications</h4>
                 <p>Hiring updates, applicant approvals, and LinkedIn alerts.</p>
               </div>
@@ -1049,6 +1059,7 @@
   <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
   <script src="node_modules/lucide/dist/umd/lucide.min.js"></script>
   <script src="module-loader.js"></script>
+  <script src="motion.js"></script>
   <script src="toast.js"></script>
   <script src="views/shared.js"></script>
   <script src="views/overview.js"></script>

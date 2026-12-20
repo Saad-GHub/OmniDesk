@@ -1,6 +1,6 @@
 omniDefine('slack', function (module, require) {
 // Slack page additions: channel chat (read + post), members directory, onboarding tracker.
-const { h, icon, avatar, toast, openExternal, empty, timeAgo } = require('./shared');
+const { h, icon, avatar, toast, openExternal, empty, skeleton, timeAgo } = require('./shared');
 
 let selectedId = null;
 const history = new Map(); // channelId -> { messages, missingScope, loading, error, loadedAt }
@@ -82,7 +82,7 @@ function renderChat() {
     box.replaceChildren(...(msgs.length ? msgs.slice(-30).map(messageRow) : [empty('No messages yet. This channel only exists inside OmniDesk.')]));
   } else {
     const state = history.get(ch.id);
-    if (!state || (state.loading && !state.messages)) box.replaceChildren(empty('Loading messages…'));
+    if (!state || (state.loading && !state.messages)) box.replaceChildren(skeleton(4, 'Loading messages…'));
     else if (state.missingScope) box.replaceChildren(h('div', { class: 'scope-notice' }, icon('lock-keyhole'), h('div', {},
       h('strong', { text: 'Slack needs one more permission' }),
       h('small', { text: `Add "${state.missingScope}" (and "groups:history" for private channels) to your Slack app's User Token Scopes, add it to SLACK_EXTRA_USER_SCOPES in .env, then reconnect Slack.` }))));

@@ -43,6 +43,7 @@
       "renderer.js",
       "login.js",
       "toast.js",
+      "motion.js",
       "*.html",
       "styles.css",
       "omnidesk-logo.png",

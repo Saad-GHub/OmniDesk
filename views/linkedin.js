@@ -340,12 +340,16 @@ function saveCandidate(e) {
   omni().renderAll();
 }
 
-function deleteCandidate() {
+async function deleteCandidate() {
   if (!editingId) return;
-  const c = ws().candidates.find(x => x.id === editingId);
+  const id = editingId;
+  const c = ws().candidates.find(x => x.id === id);
   if (!c || !window.confirm(`Remove ${c.name} from the pipeline?`)) return;
-  ws().candidates = ws().candidates.filter(x => x.id !== editingId);
   document.getElementById('candidate-modal').hidden = true;
+  // Fold the card away first, then let the column close the gap on re-render.
+  const card = document.querySelector(`.kanban-card[data-drag-id="${CSS.escape(id)}"]`);
+  await window.omniMotion?.collapseOut(card);
+  ws().candidates = ws().candidates.filter(x => x.id !== id);
   omni().saveWorkspace();
   omni().renderAll();
 }
