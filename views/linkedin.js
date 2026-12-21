@@ -70,7 +70,9 @@ function mergeFeed(feed) {
     newApplicants.push(candidate);
   }
 
-  const byId = new Map(w.linkedinMessages.map(m => [m.id, m]));
+  // Messages saved before the rules got stricter: drop those that turn out to be alerts.
+  const alertIds = new Set((feed.alerts || []).map(a => `lim-${a.gmailId}`));
+  const byId = new Map(w.linkedinMessages.filter(m => !alertIds.has(m.id) || m.replies?.length).map(m => [m.id, m]));
   let newMessages = 0;
   for (const m of feed.messages || []) {
     const id = `lim-${m.gmailId}`;
@@ -141,7 +143,7 @@ const nextInterview = c => (c.interviews || [])
   .map(i => i.startsAt).sort()[0];
 
 function candidateCard(c) {
-  const card = h('article', { class: 'kanban-card', on: { click: () => openCandidate(c.id) } },
+  const card = h('article', { class: 'kanban-card', role: 'button', tabindex: '0', on: { click: () => openCandidate(c.id) } },
     h('div', { class: 'kanban-card-head' },
       avatar(c.name),
       h('div', { class: 'kanban-card-title' },
@@ -194,7 +196,7 @@ function renderKanban() {
     meta.textContent = ws().linkedinFeedError && gmail
       ? ws().linkedinFeedError
       : !gmail
-      ? 'Connect Gmail in Profile → Connected Accounts — applicants are read from LinkedIn’s notification emails.'
+      ? 'Connect Gmail in Settings → Connected Accounts — applicants are read from LinkedIn’s notification emails.'
       : ws().linkedinFeedSyncedAt
         ? `Synced ${timeAgo(ws().linkedinFeedSyncedAt)} · ${stats?.scanned ?? 0} LinkedIn emails scanned · drag a card to move it, drop on Hired to onboard`
         : 'Not synced yet — click "Sync LinkedIn emails".';

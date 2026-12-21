@@ -70,7 +70,7 @@ handle('sync-slack', async () => {
         id: `sl-${ch.id}`,
         name: `#${ch.name}`,
         workspace: workspaceName,
-        linkedProject: ch.topic?.value || ch.purpose?.value || 'Slack Channel',
+        linkedProject: ch.topic?.value || ch.purpose?.value || '',
         isPrivate: Boolean(ch.is_private),
         members: names || [],
         memberCount: ch.num_members ?? names?.length ?? 0,

@@ -32,6 +32,13 @@ test('every handler checks who is signed in', () => {
   }
 });
 
+test('every page module that is loaded by name has a script tag', () => {
+  const tags = new Set([...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]));
+  const used = channelsIn(['renderer.js', 'views.js'], /omniRequire\('\.\/([\w/-]+)'\)/g);
+  assert.ok(used.size > 5);
+  assert.deepEqual([...used].filter(name => !tags.has(`${name}.js`)), []);
+});
+
 test('scripts on both pages exist and are packed into the installer', () => {
   const packed = JSON.parse(read('package.json')).build.files;
   const isPacked = file => packed.some(pattern => pattern === file || (pattern.endsWith('/**') && file.startsWith(pattern.slice(0, -2))));

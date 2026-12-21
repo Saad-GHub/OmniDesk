@@ -5,6 +5,7 @@
   const app = omniRequire('./renderer/app');
   const accounts = omniRequire('./renderer/accounts');
   const sync = omniRequire('./renderer/sync');
+  omniRequire('./renderer/dialogs');
 
   app.pages = ['home', 'linkedin-page', 'clickup-page', 'slack-page', 'notifications', 'sync'].map(name => omniRequire(name));
 
@@ -29,6 +30,12 @@
   });
   document.querySelectorAll('.clickable-card[data-jump]').forEach(card => {
     card.addEventListener('click', () => app.switchTab(card.getAttribute('data-jump')));
+  });
+  // Cards and rows that act as buttons also work from the keyboard.
+  document.addEventListener('keydown', event => {
+    if ((event.key !== 'Enter' && event.key !== ' ') || !event.target.matches?.('[role="button"]:not(button)')) return;
+    event.preventDefault();
+    event.target.click();
   });
   document.querySelectorAll('.settings-nav-btn').forEach(button => {
     button.addEventListener('click', () => {

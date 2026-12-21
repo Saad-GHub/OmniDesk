@@ -1,0 +1,76 @@
+/* The database guide (setup.html). Shared parts come from style.css. */
+.setup-page { scroll-padding-top: 110px; }
+.setup-page .stage { left: 50%; right: 0; }
+.setup-page .stage-fallback { right: 10%; width: 70%; }
+.stage-tag { position: absolute; left: 0; top: 0; padding: 5px 13px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 16px; font-weight: 600; opacity: 0; transition: opacity .3s; }
+.stage-tag.on { opacity: 1; transition-delay: .45s; }
+.no-webgl .stage-tag { display: none; }
+.count { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--blue-deep); }
+
+.guide { padding-inline: max(var(--pad), 50vw - 620px) 0; counter-reset: step; }
+.guide section { width: min(46vw, 600px); min-height: 92vh; padding: 60px 0; display: flex; flex-direction: column; justify-content: center; }
+.guide .intro { min-height: 100vh; min-height: 100svh; padding-top: 110px; }
+.guide .intro h1 { font-size: clamp(40px, 5vw, 80px); }
+.guide .intro p { max-width: 42ch; font-size: 1.08em; }
+.guide h2 { position: relative; font-size: clamp(30px, 3.2vw, 50px); }
+.guide [id] h2::before { counter-increment: step; content: counter(step); display: block; margin-bottom: 10px; font-size: 1.7em; line-height: 1; letter-spacing: -.05em; color: var(--blue); }
+.guide h3 { margin-top: 28px; font-size: 1.1em; }
+.guide p, .guide ol { margin-top: 18px; color: #344a54; }
+.guide h3 + p, .guide h3 + ol { margin-top: 8px; }
+.guide ol { padding-left: 1.3em; }
+.guide li + li { margin-top: 9px; }
+.guide li::marker { color: var(--blue-deep); font-weight: 620; }
+.guide b { font-weight: 620; color: var(--ink); }
+.guide a { color: var(--blue-deep); text-underline-offset: 3px; }
+.guide .start { align-self: flex-start; margin-top: 32px; padding: 17px 28px; border-radius: 14px; background: var(--ink); color: #fff; font-weight: 620; text-decoration: none; transition: background .2s; }
+.guide .start:hover { background: #17323f; }
+.guide .aside { padding: 16px 20px; border-radius: 14px; background: #c9e4f2; color: #1d3a46; }
+
+code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-size: .9em; }
+:is(p, li, dd) > code { padding: 2px 7px; border-radius: 6px; background: #d3dfe5; color: var(--ink); overflow-wrap: anywhere; }
+.code { position: relative; margin-top: 18px; border-radius: 16px; background: var(--ink); color: #e4f0f5; box-shadow: 0 26px 40px -28px rgb(4 40 58 / .8); }
+.code pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 20px 104px 20px 22px; border-radius: inherit; font-size: 16px; line-height: 1.6; }
+.code button { position: absolute; top: 10px; right: 10px; min-width: 78px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px; background: #27444f; color: #fff; font-size: 15px; font-weight: 600; transition: background .2s; }
+.code button:hover { background: #365b69; }
+.code button.ok { background: var(--blue-deep); }
+
+.values { margin-top: 18px; border-top: 1px solid var(--line); }
+.values div { display: grid; grid-template-columns: 1fr 1.2fr; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); }
+.values dd { color: var(--ink); }
+
+.maker { margin-top: 26px; padding: 0; border: 0; min-width: 0; }
+.maker legend { padding: 0; font-weight: 620; font-size: 1.1em; }
+.maker label { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.maker input[type=radio] { width: 22px; height: 22px; margin: 0; accent-color: var(--blue-deep); }
+.maker .host { flex-wrap: wrap; margin-top: 4px; }
+.maker .host[hidden] { display: none; }
+.maker input[type=text] { flex: 1; min-width: 200px; min-height: 48px; padding: 0 14px; border: 2px solid #9db1ba; border-radius: 12px; background: #fff; color: inherit; font: inherit; }
+.maker input:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.tickoff { align-self: flex-start; display: flex; align-items: center; gap: 13px; min-height: 48px; margin-top: 24px; font-weight: 600; cursor: pointer; }
+.tickoff input { appearance: none; flex: none; width: 30px; height: 30px; margin: 0; border: 3px solid #9db1ba; border-radius: 50%; background: #fff; cursor: pointer; transition: transform .35s cubic-bezier(.34, 1.8, .5, 1); }
+.tickoff input:checked { border: 0; transform: scale(1.08); background: var(--blue-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 12.5l3.8 3.8 7.2-7.6'/%3E%3C/svg%3E"); }
+.tickoff input:focus-visible { outline: 3px solid var(--blue); outline-offset: 3px; }
+
+.help { background: #fff; }
+.help .asks { margin-top: 0; }
+.next { margin-top: 50px; }
+.next a { font-weight: 600; color: var(--blue-deep); text-underline-offset: 4px; }
+
+@media (max-width: 1100px) {
+  .setup-page .stage { left: 56%; }
+  .guide section { width: 52vw; }
+}
+
+/* Small screens: the server stays in a strip at the top and the steps slide under it */
+@media (max-width: 820px) {
+  .setup-page { scroll-padding-top: calc(36vh + 16px); }
+  .setup-page .stage { position: sticky; inset: 0 auto auto; z-index: 2; height: 36vh; height: 36svh; padding-top: 62px; background: var(--paper); box-shadow: 0 18px 24px -22px rgb(4 40 58 / .7); }
+  .setup-page .stage-fallback { inset: auto; left: 50%; top: 74px; width: auto; height: calc(100% - 90px); transform: translateX(-50%); }
+  .stage-tag { font-size: 13px; padding: 3px 9px; }
+  .guide { padding-right: var(--pad); }
+  .guide section { width: 100%; min-height: 0; padding: 44px 0; }
+  .guide .intro { min-height: 0; padding-top: 36px; }
+  .code pre { padding: 62px 18px 18px; }
+  .setup-page .help { z-index: 3; }
+}

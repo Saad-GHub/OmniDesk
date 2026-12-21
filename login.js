@@ -128,6 +128,11 @@ document.getElementById('btn-login').addEventListener('click', () => {
   const user = document.getElementById('login-username').value;
   const pass = document.getElementById('login-password').value;
   const remember = document.getElementById('login-remember').checked;
+  if (!user.trim() || !pass) {
+    showLoginMessage(!user.trim() ? 'Enter your username.' : 'Enter your password.');
+    (user.trim() ? loginPassInput : loginUserInput).focus();
+    return;
+  }
   document.getElementById('login-error').style.display = 'none';
   document.getElementById('btn-login').innerText = 'Authenticating...';
   ipcRenderer.send('attempt-login', { username: user, password: pass, remember, code: codeInput.value.trim(), newPassword: newPassInput.value });
@@ -148,7 +153,7 @@ ipcRenderer.on('login-response', (event, response) => {
       codeInput.focus();
       showLoginMessage(response.error || 'Enter the 6-digit code from your authenticator app.');
     } else {
-      showLoginMessage(response.error || 'Invalid credentials. Please try again.');
+      showLoginMessage(response.error || 'Wrong username or password. Please try again.');
     }
   }
 });
@@ -158,7 +163,11 @@ document.getElementById('btn-signup').addEventListener('click', () => {
   const user = document.getElementById('signup-username').value.trim();
   const pass = document.getElementById('signup-password').value;
 
-  if (!user || !pass) return; // Prevent empty submissions
+  if (!user || !pass) {
+    showSignupError(!user ? 'Choose a username.' : 'Choose a password.');
+    (user ? signupPassInput : signupUserInput).focus();
+    return;
+  }
 
   const problem = auth.validateUsername(user) || auth.validatePassword(pass);
   if (problem) {

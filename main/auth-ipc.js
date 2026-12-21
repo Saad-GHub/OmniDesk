@@ -59,6 +59,7 @@ async function useTotp(row, code) {
 async function login(credentials) {
   const username = text(credentials.username, 50).trim();
   const password = text(credentials.password, 200);
+  if (!username || !password) return { success: false, error: 'Enter your username and password.' };
   const waitMs = loginLimiter.lockRemaining(username);
   if (waitMs) return { success: false, error: lockMessage(waitMs) };
   if (!(await connectDB())) return { success: false, error: DB_DOWN };

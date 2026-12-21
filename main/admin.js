@@ -51,7 +51,7 @@ handle('admin-set-active', async ({ userId, active }) => {
 // and never written to the log.
 handle('admin-reset-password', async ({ userId, clearTwoStep }) => {
   const admin = await requireAdmin();
-  if (Number(userId) === admin.id) throw new Error('Use Profile → Security to change your own password.');
+  if (Number(userId) === admin.id) throw new Error('Use Settings → Security to change your own password.');
   const target = await targetUser(userId);
   const temporaryPassword = `Omni-${crypto.randomBytes(6).toString('base64url')}-${crypto.randomInt(10, 100)}`;
   await query(`UPDATE Users SET PasswordHash = @hash, MustChangePassword = 1, RecoveryHash = NULL

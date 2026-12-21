@@ -46,17 +46,24 @@ function buildMessage({ to, cc = '', subject, body, inReplyTo = '', references =
 const toGmailRaw = message => Buffer.from(message).toString('base64url');
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+/** &#39; and &lt; back to the characters they stand for. */
+function decodeEntities(text) {
+  return String(text || '').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (whole, code) => {
+    if (code[0] !== '#') return ENTITIES[code.toLowerCase()] ?? whole;
+    const point = /^#x/i.test(code) ? parseInt(code.slice(2), 16) : Number(code.slice(1));
+    return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '';
+  });
+}
+
+/** Gmail's one-line preview: it arrives HTML-escaped and padded with invisible characters. */
+const cleanSnippet = snippet => decodeEntities(snippet).replace(/\u00ad|\u034f|[\u200b-\u200f]|\u2060|\ufeff/g, '').replace(/\s+/g, ' ').trim();
+
 function htmlToText(html) {
-  return String(html || '')
+  return decodeEntities(String(html || '')
     .replace(/<(style|script|head|title)\b[\s\S]*?<\/\1\s*>/gi, '')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<\/(p|div|tr|li|h[1-6]|table|blockquote)\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (whole, code) => {
-      if (code[0] !== '#') return ENTITIES[code.toLowerCase()] ?? whole;
-      const point = /^#x/i.test(code) ? parseInt(code.slice(2), 16) : Number(code.slice(1));
-      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '';
-    });
+    .replace(/<[^>]*>/g, ''));
 }
 
 /** Readable text of a Gmail message payload: the plain part if there is one, else the HTML part. */
@@ -76,4 +83,4 @@ function messageText(payload) {
 
 const replySubject = subject => (/^re:/i.test(oneLine(subject)) ? oneLine(subject) : `Re: ${oneLine(subject)}`);
 
-module.exports = { encodeHeader, parseRecipients, buildMessage, toGmailRaw, htmlToText, messageText, replySubject };
+module.exports = { encodeHeader, parseRecipients, buildMessage, toGmailRaw, cleanSnippet, htmlToText, messageText, replySubject };

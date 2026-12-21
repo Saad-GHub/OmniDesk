@@ -48,7 +48,7 @@ async function setTaskStatus(task, status) {
 // ---------------------------------------------------------------- board
 function taskCard(task) {
   const pr = String(task.priority || 'normal').toLowerCase();
-  const card = h('article', { class: 'kanban-card', on: { click: () => openTaskDetail(task.id) } },
+  const card = h('article', { class: 'kanban-card', role: 'button', tabindex: '0', on: { click: () => openTaskDetail(task.id) } },
     h('div', { class: 'kanban-card-title' }, h('strong', { text: task.title }), h('small', { text: task.project })),
     h('div', { class: 'kanban-card-meta' },
       h('span', { class: 'avatar-stack' }, (task.assignees || []).slice(0, 3).map(a => avatar(a, 'xs'))),
@@ -119,7 +119,7 @@ function renderPriority() {
     box.replaceChildren(empty('Nothing urgent. 🎉'));
     return;
   }
-  box.replaceChildren(...tasks.slice(0, 8).map(t => h('div', { class: 'sub-row clickable-row', on: { click: () => openTaskDetail(t.id) } },
+  box.replaceChildren(...tasks.slice(0, 8).map(t => h('div', { class: 'sub-row clickable-row', role: 'button', tabindex: '0', on: { click: () => openTaskDetail(t.id) } },
     h('div', { class: 'sub-row-info' }, h('strong', { text: t.title }), h('small', { text: `${t.project} · ${t.assignees?.join(', ') || 'Unassigned'}` })),
     h('div', { class: 'sub-row-actions' }, h('span', { class: `priority-chip pr-${t.priority.toLowerCase()}`, text: t.priority }), omni().makePill(STATUS_LABEL[t.status], `pill-${t.status}`))
   )));

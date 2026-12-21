@@ -13,7 +13,7 @@ function clean(text) {
 /** "Ayesha Khan via LinkedIn <messages-noreply@linkedin.com>" -> "Ayesha Khan" */
 function senderDisplayName(from) {
   const raw = String(from || '').replace(/<[^>]*>/g, '').replace(/"/g, '').trim();
-  const via = raw.match(/^(.+?)\s+via\s+LinkedIn$/i);
+  const via = raw.match(/^(.+?)\s+\(?(?:via|on)\s+LinkedIn\)?$/i);
   if (via) return clean(via[1]);
   if (/^linkedin/i.test(raw)) return '';
   return clean(raw);
@@ -41,13 +41,15 @@ const MESSAGE_PATTERNS = [
   /^new message from\s+(.+)$/i,
   /^(.+?)\s+(?:replied|responded) to your (?:message|inmail)/i
 ];
+// The same address also sends invitations, suggestions and adverts, so the subject has to say "message".
+const MESSAGE_SUBJECT = /\b(?:new|unread)\s+(?:messages?|inmails?)\b|\bmessaged you\b|\bsent you\b.*\b(?:message|inmail)\b/i;
 
 function alertKind(subject, snippet) {
   const text = `${subject} ${snippet}`.toLowerCase();
-  if (/wants to connect|invitation|invited you|accept .* connection|connect with/.test(text)) return 'invitation';
-  if (/viewed your profile|profile views?|appeared in \d+ searches|who.s viewed/.test(text)) return 'profile';
+  if (/wants? to connect|waiting for your response|invitation|invited you|accept .* connection|connect with/.test(text)) return 'invitation';
+  if (/viewed your profile|getting noticed|profile views?|appeared in \d+ searches|who.s viewed/.test(text)) return 'profile';
   if (/job alert|jobs? (?:for you|you may|matching)|new jobs?|is hiring|recommended jobs?/.test(text)) return 'job';
-  if (/endorse|congratulate|work anniversary|birthday/.test(text)) return 'network';
+  if (/you may know|endorse|congratulate|work anniversary|birthday/.test(text)) return 'network';
   return 'notification';
 }
 
@@ -84,7 +86,7 @@ function classifyLinkedInEmail(email) {
     const m = subject.match(re);
     if (m) return { ...base, type: 'message', name: clean(m[1]) || senderDisplayName(from) || 'LinkedIn member' };
   }
-  if (isMessageSender) {
+  if (isMessageSender && MESSAGE_SUBJECT.test(subject)) {
     return { ...base, type: 'message', name: senderDisplayName(from) || 'LinkedIn member' };
   }
 
@@ -104,4 +106,7 @@ function buildLinkedInFeed(emails) {
   return feed;
 }
 
-module.exports = { classifyLinkedInEmail, buildLinkedInFeed, senderDisplayName, senderAddress, alertKind };
+/** Mail sent by LinkedIn itself; the LinkedIn feed already turns these into candidates and alerts. */
+const isFromLinkedIn = from => /(^|[@.])linkedin\.com$/.test(senderAddress(from));
+
+module.exports = { isFromLinkedIn, classifyLinkedInEmail, buildLinkedInFeed, senderDisplayName, senderAddress, alertKind };

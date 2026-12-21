@@ -45,3 +45,17 @@ test('mapLimit keeps order and respects the limit', async () => {
   assert.deepEqual(out, [50, 10, 30, 20, 40]);
   assert.equal(peak, 2);
 });
+
+test('a dropped connection is tried again for reads, never for sends', async t => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    if (calls === 1) throw new TypeError('fetch failed');
+    return new Response('{"ok":true}');
+  });
+  assert.deepEqual(await apiJson('https://api.example.com/list', 'token'), { ok: true });
+  assert.equal(calls, 2);
+  calls = 0;
+  await assert.rejects(apiJson('https://api.example.com/send', 'token', { method: 'POST' }), /Could not reach api\.example\.com/);
+  assert.equal(calls, 1);
+});

@@ -32,7 +32,7 @@ async function copyWelcome(worker, button) {
   try {
     await navigator.clipboard.writeText(`Welcome ${worker.name} (${worker.role})! You have been assigned to ${where}.`);
     button.textContent = 'Copied!';
-    setTimeout(() => { button.textContent = 'Copy Welcome'; }, 1400);
+    setTimeout(() => { button.textContent = 'Copy welcome'; }, 1400);
   } catch { toast('Could not copy to the clipboard.', 'error'); }
 }
 
@@ -47,7 +47,7 @@ function workerCard(worker) {
         h('small', { text: `${worker.hiredAt ? `Hired ${new Date(worker.hiredAt).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })} · ` : ''}ClickUp: ${worker.clickupProject} · Slack: ${worker.slackChannel || 'not added'}` })),
       h('div', { class: 'sub-row-actions' },
         app.makePill(`${pct}% onboarded`, pct === 100 ? 'pill-hired' : 'pill-in-progress'),
-        h('button', { type: 'button', class: 'btn-text btn-sm', text: 'Copy Welcome', on: { click: e => copyWelcome(worker, e.currentTarget) } }))),
+        h('button', { type: 'button', class: 'btn-text btn-sm', text: 'Copy welcome', on: { click: e => copyWelcome(worker, e.currentTarget) } }))),
     h('div', { class: 'progress-track' }, h('div', { class: 'progress-fill fill-done', style: `width:${pct}%` })),
     h('div', { class: 'checklist-grid' }, worker.checklist.map(step => checklistItem(worker, step))),
     h('form', {
@@ -84,16 +84,25 @@ function editTemplate() {
 document.getElementById('btn-edit-onboarding').addEventListener('click', editTemplate);
 
 // ---------------------------------------------------------------- render
-function renderPipelineTrack() {
+const SHORT_LIST = 3;
+let showAllHires = false;
+/** People still being onboarded come first; the rest stay behind "Show more". */
+function renderHires() {
+  const isDone = worker => worker.checklist.every(step => step.done);
+  const hires = [...app.workspace.hiredWorkers].sort((a, b) => isDone(a) - isDone(b));
+  const rows = (showAllHires ? hires : hires.slice(0, SHORT_LIST)).map(workerCard);
+  if (hires.length > SHORT_LIST) {
+    rows.push(h('button', {
+      type: 'button', class: 'btn-text list-toggle', text: showAllHires ? 'Show fewer' : `Show ${hires.length - SHORT_LIST} more`,
+      on: { click: () => { showAllHires = !showAllHires; renderHires(); } }
+    }));
+  }
+  document.getElementById('home-pipeline-log').replaceChildren(...(rows.length ? rows : [empty('Nobody hired yet. New hires and their checklists appear here.')]));
+}
+
+function renderLastHire() {
   const run = app.workspace.lastPipelineRun;
-  const mark = (id, done) => document.getElementById(id).classList.toggle('done-step', Boolean(done));
-  setText('pipeline-last-run', run ? `Latest run: ${run.name} (${run.role}) → ${run.clickupProject} → ${run.slackChannel || 'ClickUp only'}` : 'Hire on LinkedIn → Assign to ClickUp Project → Provision in Slack Workspace');
-  setText('pipe-linkedin-sub', run ? `${run.name} approved` : 'Select applicant or enter hire');
-  setText('pipe-clickup-sub', run ? `Linked to ${run.clickupProject}` : 'Assigned to live ClickUp task');
-  setText('pipe-slack-sub', run ? (run.slackChannel ? `Added to ${run.slackChannel}` : 'Not added to Slack') : 'Added to Slack workspace channel');
-  mark('pipe-step-linkedin', run);
-  mark('pipe-step-clickup', run);
-  mark('pipe-step-slack', run?.slackChannel);
+  setText('pipeline-last-run', run ? `Last hire: ${run.name} (${run.role}), ${run.clickupProject}${run.slackChannel ? `, ${run.slackChannel}` : ''}` : 'Every candidate, from first contact to Slack');
 }
 
 function renderSprint() {
@@ -107,6 +116,7 @@ function renderSprint() {
     const length = total ? (value / total) * circumference : 0;
     const segment = document.getElementById(`seg-${name}`);
     segment.style.strokeDasharray = `${length} ${circumference}`;
+    segment.style.visibility = length ? '' : 'hidden'; // round ends would still draw a dot
     segment.style.strokeDashoffset = String(-offset);
     offset += length;
     setText(`leg-${name}`, value);
@@ -115,32 +125,15 @@ function renderSprint() {
   setText('chart-sprint-summary', total ? `${total} total tasks` : 'No tasks synced yet');
 }
 
-function renderFunnel() {
-  const { detectedCandidates, hiredWorkers } = app.workspace;
-  const values = [
-    ['detected', detectedCandidates.length],
-    ['clickup', hiredWorkers.length],
-    ['slack', hiredWorkers.filter(w => w.slackChannel).length]
-  ];
-  const max = Math.max(1, ...values.map(([, value]) => value));
-  for (const [name, value] of values) {
-    setText(`fun-${name}`, value);
-    document.getElementById(`bar-${name}`).style.width = `${Math.round((value / max) * 100)}%`;
-  }
-}
-
 function render() {
   const { hiredWorkers, clickupTasks, slackChannels } = app.workspace;
   setText('home-linkedin-count', `${hiredWorkers.length} hired`);
   setText('home-clickup-count', `${clickupTasks.filter(t => t.status !== 'completed').length} active`);
-  setText('home-slack-count', `${slackChannels.length} channels`);
+  setText('home-slack-count', app.plural(slackChannels.length, 'channel'));
   setText('home-workers-total', `${hiredWorkers.length} onboarded`);
-  document.getElementById('home-pipeline-log').replaceChildren(...(hiredWorkers.length
-    ? hiredWorkers.map(workerCard)
-    : [empty('No workers onboarded yet. Hire a candidate or click Quick Onboard to run the pipeline.')]));
-  renderPipelineTrack();
+  renderHires();
+  renderLastHire();
   renderSprint();
-  renderFunnel();
 }
 
 module.exports = { render };

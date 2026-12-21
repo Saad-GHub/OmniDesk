@@ -1,5 +1,5 @@
 omniDefine('security', function (module, require) {
-// Profile → Security: two-step verification, recovery code, sign-out and app updates.
+// Settings → Security: two-step verification, recovery code, sign-out and app updates.
 const app = require('./app');
 const { h, openDialog, toast } = require('./shared');
 
@@ -90,10 +90,12 @@ el('btn-recovery-code').addEventListener('click', () => {
     loadStatus();
   });
 });
-el('btn-logout').addEventListener('click', async () => {
+// The button has to be held down (motion.js); the Ctrl+K command calls this directly.
+app.signOut = async () => {
   await app.saveWorkspace();
   app.invoke('logout-user').catch(error => app.reportError(error));
-});
+};
+el('btn-logout').addEventListener('click', app.signOut);
 
 // ---------------------------------------------------------------- updates
 function showUpdate({ state, version, next, percent }) {

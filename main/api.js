@@ -26,11 +26,22 @@ const plainError = message => (Object.hasOwn(PLAIN_ERRORS, message) ? PLAIN_ERRO
 /** Calls a provider API and returns its JSON. Waits and retries when the provider says "slow down". */
 async function apiJson(url, token, options = {}) {
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(30000),
-      ...options,
-      headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
-    });
+    let response;
+    try {
+      response = await fetch(url, {
+        signal: AbortSignal.timeout(30000),
+        ...options,
+        headers: { Authorization: `Bearer ${token}`, ...(options.headers || {}) }
+      });
+    } catch (cause) {
+      // Only reads are repeated: a message whose connection dropped may already have been sent.
+      const isRead = !options.method || options.method === 'GET';
+      if (isRead && cause.name !== 'TimeoutError' && attempt < MAX_RETRIES) {
+        await wait(400 * (attempt + 1));
+        continue;
+      }
+      throw new Error(`Could not reach ${new URL(url).hostname}. Check your internet connection and try again.`, { cause });
+    }
     if (response.status === 429 && attempt < MAX_RETRIES) {
       const seconds = Number(response.headers.get('retry-after')) || 5 * (attempt + 1);
       await wait(Math.min(seconds * 1000, MAX_RETRY_WAIT_MS));

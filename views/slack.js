@@ -144,7 +144,7 @@ function renderOnboarding() {
   if (!box) return;
   const hires = ws().hiredWorkers || [];
   if (!hires.length) {
-    box.replaceChildren(empty('No hires yet. Run the hiring pipeline to onboard someone.'));
+    box.replaceChildren(empty('No hires yet. Use Hire someone to add the first one.'));
     return;
   }
   box.replaceChildren(...hires.slice(0, 10).map(w => {
@@ -165,8 +165,9 @@ function bind() {
     const ch = selected();
     if (ch) loadHistory(ch, true);
   });
-  document.querySelector('.nav-btn[data-tab="slack"]')?.addEventListener('click', () => {
-    const ch = selected();
+  // Every way to this page (sidebar, Ctrl+K, links on other pages) goes through switchTab.
+  document.addEventListener('omni:tab', event => {
+    const ch = event.detail === 'slack' && selected();
     if (ch) loadHistory(ch);
   });
 }
@@ -175,6 +176,9 @@ function render() {
   if (!window.omni) return;
   renderChannels();
   renderChat();
+  const ch = selected();
+  // Channels that arrive while the page is already open still need their first load.
+  if (ch && !history.has(ch.id) && document.getElementById('tab-slack').classList.contains('active')) loadHistory(ch);
   renderMembers();
   renderOnboarding();
 }

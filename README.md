@@ -115,7 +115,7 @@ Declared in [`package.json`](package.json):
 
 6. Sign in using an account in `OmniDeskDB.dbo.Users` (or create one from the registration tab on the login screen).
    - No default admin ships with OmniDesk. The **first account registered** on an empty database becomes the `Admin`; later accounts are `Employee`. Promote someone with `UPDATE Users SET Role = 'Admin' WHERE Username = '...'`.
-7. Open **Profile → Connected Accounts** to link Gmail, Slack, LinkedIn, or ClickUp, then use the provider tabs or **Sync** buttons.
+7. Open **Settings → Connected Accounts** to link Gmail, Slack, LinkedIn, or ClickUp, then use the provider tabs or **Sync** buttons.
 
 ---
 

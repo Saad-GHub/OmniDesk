@@ -21,87 +21,229 @@
     <img class="stage-fallback" src="logo.svg" alt="" width="640" height="640">
   </div>
 
-  <header class="top">
-    <a class="wordmark" href="#start">OmniDesk</a>
+  <header class="top" id="top">
+    <a class="wordmark" href="#start"><img src="logo.svg" alt="" width="26" height="26">OmniDesk</a>
+    <nav aria-label="On this page">
+      <a href="#how">How it works</a>
+      <a href="#tour">Inside the app</a>
+      <a href="#data">Your data</a>
+      <a href="#install">Install</a>
+      <a href="setup.html">Database setup</a>
+    </nav>
     <a class="quiet-link" href="https://github.com/Saad-GHub/OmniDesk">Source on GitHub</a>
   </header>
 
   <main>
     <section class="scene-step hero" id="start" data-step="0">
-      <div class="copy">
-        <h1>Hire someone and get them started, from one desk.</h1>
-        <p>OmniDesk is a Windows app that joins your Gmail, LinkedIn, ClickUp and Slack.</p>
-        <a class="magnet" href="https://github.com/Saad-GHub/OmniDesk/releases/latest" data-magnet>
-          <span class="magnet-face"><span class="magnet-label">Download for Windows</span></span>
-        </a>
-        <p class="fine">Opens the latest release on GitHub. Take <b>OmniDesk-Setup.exe</b>.</p>
+      <div class="pin">
+        <div class="copy">
+          <h1 data-words>Hire someone and get them started, from one desk.</h1>
+          <p>OmniDesk is a Windows app that joins your Gmail, LinkedIn, ClickUp and Slack.</p>
+          <a class="magnet" href="https://github.com/Saad-GHub/OmniDesk/releases/latest" data-magnet>
+            <span class="magnet-face"><span class="magnet-label">Download for Windows</span></span>
+          </a>
+          <p class="fine">Opens the latest release on GitHub. Take <b>OmniDesk-Setup.exe</b>.</p>
+        </div>
       </div>
     </section>
 
+    <div id="how">
+
     <section class="scene-step" data-step="1">
-      <div class="copy">
-        <h2><small>Gmail</small>An application lands in your inbox.</h2>
-        <p>Read it in OmniDesk, answer it there, and turn the sender into a candidate with one click.</p>
+      <div class="pin">
+        <div class="copy">
+          <h2><small>Gmail</small>An application lands in your inbox.</h2>
+          <p>Read it in OmniDesk, answer it there, and turn the sender into a candidate with one click.</p>
+        </div>
+        <div class="card-spot"><div class="card">
+          <p class="card-top">Inbox</p>
+          <p class="who"><span class="face">AK</span><span><b>Ayesha Khan</b>to hiring</span></p>
+          <h3>Application: Senior React Developer</h3>
+          <p>Hello, I have five years of experience and would like to apply. My CV is attached.</p>
+          <p class="reply" data-at=".22">Thanks, Ayesha. Can we talk on Monday?</p>
+          <p class="done-line" data-at=".6"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg>Added to your candidates</p>
+        </div></div>
       </div>
     </section>
 
     <section class="scene-step" data-step="2">
-      <div class="copy">
-        <h2><small>LinkedIn</small>Every applicant gets a place on the board.</h2>
-        <p>Job alerts that LinkedIn emails you fill it in. Add ratings, notes, a resume and interview times as you go.</p>
+      <div class="pin">
+        <div class="copy">
+          <h2><small>LinkedIn</small>Every applicant gets a place on the board.</h2>
+          <p>Job alerts that LinkedIn emails you fill it in. Add ratings, notes, a resume and interview times as you go.</p>
+        </div>
+        <div class="card-spot"><div class="card">
+          <p class="card-top">Candidate</p>
+          <p class="who"><span class="face">AK</span><span><b>Ayesha Khan</b>Senior React Developer</span></p>
+          <p class="stars" role="img" aria-label="Rated 5 out of 5"><span data-at=".12"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg></span><span data-at=".18"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg></span><span data-at=".24"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg></span><span data-at=".3"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg></span><span data-at=".36"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.5.9-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-.9z"/></svg></span></p>
+          <p class="row" data-at=".46"><b>Interview</b>Monday, 10:00</p>
+          <p class="row" data-at=".56"><b>Resume</b>ayesha-khan.pdf</p>
+          <ol class="track"><li>New</li><li data-at=".3">Shortlist</li><li data-at=".5">Interview</li><li data-at=".72">Offer</li></ol>
+        </div></div>
       </div>
     </section>
 
     <section class="scene-step" data-step="3">
-      <div class="copy">
-        <h2><small>ClickUp</small>Their first task is waiting for them.</h2>
-        <p>OmniDesk creates it in the list you choose, with your onboarding checklist attached.</p>
+      <div class="pin">
+        <div class="copy">
+          <h2><small>ClickUp</small>Their first task is waiting for them.</h2>
+          <p>OmniDesk creates it in the list you choose, with your onboarding checklist attached.</p>
+        </div>
+        <div class="card-spot"><div class="card">
+          <p class="card-top">Onboarding list</p>
+          <h3>Onboard Ayesha Khan (Senior React Developer)</h3>
+          <ul class="checks"><li data-at=".15"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg>Welcome kit sent</li><li data-at=".32"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg>Laptop and accounts ready</li><li data-at=".49"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg>Met the team</li><li data-at=".66"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg>First sprint ready</li></ul>
+          <p class="meter" aria-hidden="true"><i></i></p>
+        </div></div>
       </div>
     </section>
 
     <section class="scene-step" data-step="4">
-      <div class="copy">
-        <h2><small>Slack</small>The team hears about it.</h2>
-        <p>If the new hire is already in your Slack, they join the right channel, and a message tells everyone who has arrived.</p>
+      <div class="pin">
+        <div class="copy">
+          <h2><small>Slack</small>The team hears about it.</h2>
+          <p>If the new hire is already in your Slack, they join the right channel, and a message tells everyone who has arrived.</p>
+        </div>
+        <div class="card-spot"><div class="card">
+          <p class="card-top"># general</p>
+          <p class="done-line" data-at=".08"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.6 4.6L19 7.6"/></svg>Ayesha was added to the channel</p>
+          <p class="who"><span class="face desk"><img src="logo.svg" alt="" width="24" height="24"></span><span><b>OmniDesk</b>just now</span></p>
+          <p class="news"><b>Ayesha Khan</b> (Senior React Developer) was hired and linked to this project.</p>
+          <p class="reply" data-at=".4"><b>Omar</b> Welcome, Ayesha!</p>
+          <p class="reply" data-at=".62"><b>Hina</b> Great to have you here.</p>
+        </div></div>
+      </div>
+    </section>
+    </div>
+
+    <section class="solid run" aria-labelledby="run-title">
+      <div class="run-copy">
+        <h2 id="run-title">You see every step before it runs.</h2>
+        <p>OmniDesk lists exactly what it will do in ClickUp and Slack. Nothing is sent until you agree. If one step fails, it tells you which one and why.</p>
+        <p>Try it here. This is a copy of the real window, so nothing leaves this page.</p>
+      </div>
+      <div class="plan" id="plan">
+        <h3>Hire Ayesha Khan as Senior React Developer</h3>
+        <p id="plan-note" role="status">Nothing has been changed yet.</p>
+        <ol>
+          <li><b>OmniDesk</b><span>Add them to Hired Workers with an onboarding checklist</span></li>
+          <li><b>ClickUp</b><span>Create their onboarding task in &ldquo;Onboarding&rdquo;</span></li>
+          <li><b>ClickUp</b><span>Attach the checklist, 4 items</span></li>
+          <li><b>Slack</b><span>Add them to #general</span></li>
+          <li><b>Slack</b><span>Post a message about the hire in #general</span></li>
+        </ol>
+        <button type="button" id="plan-run">Hire and run these steps</button>
       </div>
     </section>
 
-    <section class="solid shots" aria-labelledby="shots-title">
-      <div class="shots-head">
-        <h2 id="shots-title">You see every step before it runs.</h2>
-        <p>Press hire and OmniDesk lists exactly what it will do in ClickUp and Slack. Nothing is sent until you agree.</p>
+    <section class="solid tour" id="tour" aria-labelledby="tour-title">
+      <h2 id="tour-title">Look around inside.</h2>
+      <div class="tabs" role="tablist" aria-label="Screens">
+        <button type="button" role="tab" id="tab-home" aria-controls="screen" aria-selected="true" data-shot="home" data-alt="The OmniDesk home screen with items that need attention, the number of candidates at each hiring stage and counts for each app." data-text="Home shows what needs you first: new applicants, urgent tasks and onboarding that is not finished.">Home</button>
+        <button type="button" role="tab" id="tab-board" aria-controls="screen" aria-selected="false" tabindex="-1" data-shot="board" data-alt="The candidate board with columns from New to Rejected and a card for each applicant." data-text="Drag a candidate from New to Hired. Dropping a card on Hired opens the onboarding window.">Candidates</button>
+        <button type="button" role="tab" id="tab-gmail" aria-controls="screen" aria-selected="false" tabindex="-1" data-shot="gmail" data-alt="The Gmail inbox inside OmniDesk with filters for hiring and LinkedIn email." data-text="Your inbox with a Hiring filter. One button makes the sender a candidate, another makes a ClickUp task.">Gmail</button>
+        <button type="button" role="tab" id="tab-charts" aria-controls="screen" aria-selected="false" tabindex="-1" data-shot="charts" data-alt="Charts of hires per month and of tasks created and completed each week, below the checklists of new hires." data-text="Hires per month, tasks created and finished each week, and the checklist of each new person.">Charts</button>
       </div>
-      <figure class="tilt" data-tilt>
-        <img src="img/plan.webp" width="1600" height="900" loading="lazy" alt="The Hire and Onboard window listing each step it will take in ClickUp and Slack, with a button to run them.">
-      </figure>
-      <figure class="tilt" data-tilt>
-        <img src="img/home.webp" width="1600" height="900" loading="lazy" alt="The OmniDesk home screen with the hiring pipeline, connected accounts and items that need attention.">
-        <figcaption>Both screens show sample data.</figcaption>
-      </figure>
+      <div class="screen" id="screen" role="tabpanel" aria-labelledby="tab-home" data-tilt>
+        <div class="screen-body">
+          <img src="img/home.webp" width="1600" height="900" loading="lazy" alt="The OmniDesk home screen with items that need attention, the number of candidates at each hiring stage and counts for each app.">
+        </div>
+        <p class="screen-text"><span id="screen-text">Home shows what needs you first: new applicants, urgent tasks and onboarding that is not finished.</span> <small>Real screens, sample data.</small></p>
+      </div>
     </section>
 
-    <section class="solid needs" id="install" aria-labelledby="needs-title">
-      <h2 id="needs-title">Before you install</h2>
+    <section class="solid more" aria-labelledby="more-title">
+      <h2 id="more-title">The rest of the working day is in there too.</h2>
       <dl>
-        <div><dt>Windows 10 or 11</dt><dd>64-bit. There is no Mac, phone or browser version.</dd></div>
-        <div><dt>Microsoft SQL Server</dt><dd>OmniDesk keeps its users and candidates in your own database. The free Express edition is enough.</dd></div>
-        <div><dt>Your own app keys</dt><dd>Gmail, LinkedIn, ClickUp and Slack each need a key from their developer page. The <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/OAUTH_SETUP_GUIDE.md">setup guide</a> covers all four, and you can add only the ones you use.</dd></div>
-        <div><dt>A Windows warning</dt><dd>The installer is not signed, so SmartScreen says the publisher is unknown. The full source code is public if you want to check it first.</dd></div>
+        <div><dt>Interviews</dt><dd>Set a time, get a reminder before it starts, and add it to Google Calendar with a link.</dd></div>
+        <div><dt>Search</dt><dd>One box finds people, tasks and channels. <kbd>Ctrl</kbd> <kbd>K</kbd> jumps to any page or action.</dd></div>
+        <div><dt>Slack chat</dt><dd>Read and answer channels, and create public or private ones, without switching windows.</dd></div>
+        <div><dt>ClickUp tasks</dt><dd>Every workspace, folder and list. Create tasks, change their status and comment.</dd></div>
+        <div><dt>Automatic sync</dt><dd>Each app refreshes every 5, 15 or 30 minutes and shows when it last did.</dd></div>
+        <div><dt>Activity log</dt><dd>Who did what, and when. Filter by person, date or type, then export it as CSV.</dd></div>
+        <div><dt>Your own checklist</dt><dd>Edit one onboarding template and every new hire starts with it.</dd></div>
+        <div><dt>Updates</dt><dd>New versions download in the background and install when you close the app.</dd></div>
       </dl>
     </section>
 
+    <section class="solid data" id="data" aria-labelledby="data-title">
+      <div class="data-head">
+        <h2 id="data-title">One database, in your own office.</h2>
+        <p>Put SQL Server on one computer and point every copy of OmniDesk at it. Each person signs in with their own account, and candidates and logs stay on your network. <a href="setup.html#office">See how to connect the office</a></p>
+      </div>
+      <svg class="office" viewBox="0 0 1200 550" role="img" aria-label="Four office computers running OmniDesk, each connected to one SQL Server database inside the office network.">
+        <rect class="fence" x="10" y="30" width="1180" height="510" rx="28"/>
+        <text x="44" y="76">Your office network</text>
+        <g class="wires">
+          <path id="w1" d="M250 190C400 190 420 270 520 270"/>
+          <path id="w2" d="M250 400C400 400 420 310 520 310"/>
+          <path id="w3" d="M950 190C800 190 780 270 680 270"/>
+          <path id="w4" d="M950 400C800 400 780 310 680 310"/>
+        </g>
+        <g class="packets">
+          <circle r="7"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#w1"/></animateMotion></circle>
+          <circle r="7"><animateMotion dur="3.1s" begin="-1.2s" repeatCount="indefinite"><mpath href="#w2"/></animateMotion></circle>
+          <circle r="7"><animateMotion dur="2.9s" begin="-.6s" repeatCount="indefinite"><mpath href="#w3"/></animateMotion></circle>
+          <circle r="7"><animateMotion dur="3.4s" begin="-2s" repeatCount="indefinite"><mpath href="#w4"/></animateMotion></circle>
+        </g>
+        <g class="server">
+          <path d="M520 200v180c0 24 36 42 80 42s80-18 80-42V200z"/>
+          <path class="band" d="M520 260c0 24 36 42 80 42s80-18 80-42M520 320c0 24 36 42 80 42s80-18 80-42"/>
+          <ellipse cx="600" cy="200" rx="80" ry="42"/>
+          <text x="600" y="470">SQL Server</text>
+        </g>
+        <defs><g id="pc"><rect width="170" height="108" rx="10"/><rect class="glass" x="10" y="10" width="150" height="88" rx="4"/><path d="M68 108h34l6 24H62z"/><image href="logo.svg" x="60" y="29" width="50" height="50"/></g></defs>
+        <use href="#pc" x="80" y="130"/><use href="#pc" x="80" y="340"/><use href="#pc" x="950" y="130"/><use href="#pc" x="950" y="340"/>
+        <text class="mid" x="165" y="290">Admin</text><text class="mid" x="165" y="500">Employee</text><text class="mid" x="1035" y="290">Employee</text><text class="mid" x="1035" y="500">Employee</text>
+      </svg>
+      <div class="safe">
+        <div class="code-demo" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="54"/><circle class="ring" cx="60" cy="60" r="54" pathLength="100"/></svg>
+          <p class="digits"><span>4</span><span>8</span><span>1</span><span>9</span><span>0</span><span>6</span></p>
+        </div>
+        <ul>
+          <li><b>Two-step sign-in.</b> Turn it on with any authenticator app. Each code works once.</li>
+          <li><b>Admins and employees.</b> Only an admin can hire, change roles or see everyone&rsquo;s activity.</li>
+          <li><b>Hashed passwords.</b> Nobody can read them, not even in the database. Five wrong tries lock the name for a while.</li>
+          <li><b>Encrypted connections.</b> The keys to your Gmail or Slack are encrypted by Windows and stay on that computer.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="solid needs" id="install" aria-labelledby="needs-title">
+      <h2 id="needs-title">Set it up in four steps.</h2>
+      <ol class="setup">
+        <li><h3>Prepare SQL Server</h3><p>The free Express edition is enough. The <a href="setup.html">database guide</a> takes you through it, with commands to copy.</p></li>
+        <li><h3>Install OmniDesk</h3><p>Run OmniDesk-Setup.exe on Windows 10 or 11, 64-bit.</p></li>
+        <li><h3>Add your settings</h3><p>A small <b>.env</b> file holds your database details and app keys. The database guide makes the first part for you, and the <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/OAUTH_SETUP_GUIDE.md">app keys guide</a> covers all four apps.</p></li>
+        <li><h3>Create the first account</h3><p>The first person to register becomes the admin. Everyone after that starts as an employee.</p></li>
+      </ol>
+      <div class="asks">
+        <h2>Good to know first</h2>
+        <div>
+          <details open><summary>Why does Windows show a warning?</summary><p>The installer is not signed, so SmartScreen says the publisher is unknown. The full source code is public if you want to check it first.</p></details>
+          <details><summary>Do I need all four apps?</summary><p>No. Add keys only for the ones you use. Candidates, notes, interviews and the activity log work without any of them.</p></details>
+          <details><summary>Can it read my LinkedIn applicants directly?</summary><p>LinkedIn does not let small apps do that. OmniDesk reads the job alerts LinkedIn sends to your Gmail, so Gmail has to be connected too.</p></details>
+          <details><summary>Can several people use it together?</summary><p>Yes. Install it on each computer and use the same database address in each .env file. Each person has their own candidate board. The database computer has to be on.</p></details>
+          <details><summary>Is there a Mac, phone or browser version?</summary><p>No, only Windows.</p></details>
+        </div>
+      </div>
+    </section>
+
     <section class="scene-step last" data-step="5">
-      <div class="copy">
-        <h2>Four apps, one desk.</h2>
-        <a class="magnet" href="https://github.com/Saad-GHub/OmniDesk/releases/latest" data-magnet>
-          <span class="magnet-face"><span class="magnet-label">Download for Windows</span></span>
-        </a>
+      <div class="pin">
+        <div class="copy">
+          <h2>Four apps, one&nbsp;desk.</h2>
+          <a class="magnet" href="https://github.com/Saad-GHub/OmniDesk/releases/latest" data-magnet>
+            <span class="magnet-face"><span class="magnet-label">Download for Windows</span></span>
+          </a>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="solid foot">
-    <p>OmniDesk is a student project by Devcubix. It is not affiliated with Google, LinkedIn, ClickUp or Slack.</p>
+    <p>OmniDesk is a student project by Devcubix. It is not affiliated with Google, LinkedIn, ClickUp or Slack. The people on this page are made up.</p>
   </footer>
 
   <script type="module" src="page.js"></script>

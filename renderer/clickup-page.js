@@ -2,10 +2,11 @@ omniDefine('clickup-page', function (module, require) {
 // ClickUp page: task list, workspace sync and creating tasks.
 const app = require('./app');
 const sync = require('./sync');
-const { h, empty, toast, setActivePill } = require('./shared');
+const { h, icon, empty, toast, setActivePill } = require('./shared');
 
 let activeClickupFilter = 'all';
-const MAX_ROWS = 150; // keeps the page quick in big workspaces
+const PAGE_SIZE = 20;
+let shownRows = PAGE_SIZE;
 
 function renderClickUp() {
   const tasks = app.workspace.clickupTasks;
@@ -20,12 +21,12 @@ function renderClickUp() {
 
   const chips = document.getElementById('clickup-projects-chips');
   chips.replaceChildren();
-  (app.workspace.clickupProjects || []).forEach(proj => {
+  (app.role === 'Admin' ? app.workspace.clickupProjects || [] : []).forEach(proj => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'project-chip';
-    chip.textContent = `${proj.space} / ${proj.name} · + Hire`;
-    chip.title = `Launch Hiring Pipeline for ${proj.name}`;
+    chip.textContent = `Hire into ${proj.space} / ${proj.name}`;
+    chip.title = `Hire someone for ${proj.name}`;
     chip.addEventListener('click', () => app.openPipelineModal({ taskId: proj.id }));
     chips.append(chip);
   });
@@ -36,13 +37,13 @@ function renderClickUp() {
 
   if (!filtered.length) {
     const msg = app.accounts.clickup?.connected
-      ? 'No tasks found in this ClickUp filter. Click "Sync ClickUp" or "+ New Project / Task".'
-      : 'Connect your ClickUp account in Profile → Connected Accounts to fetch live projects & tasks.';
+      ? 'No tasks found in this ClickUp filter. Click "Sync ClickUp" or "New task".'
+      : 'Connect your ClickUp account in Settings → Connected Accounts to fetch live projects & tasks.';
     list.append(empty(msg));
     return;
   }
 
-  filtered.slice(0, MAX_ROWS).forEach(task => {
+  filtered.slice(0, shownRows).forEach(task => {
     const card = document.createElement('div');
     const isOpen = app.expandedIds.has(task.id);
     card.className = `expand-card${isOpen ? ' open' : ''}`;
@@ -65,7 +66,7 @@ function renderClickUp() {
     right.append(app.makePill(statusLabel, `pill-${task.status}`));
     const chev = document.createElement('span');
     chev.className = 'chevron';
-    chev.textContent = '▾';
+    chev.append(icon('chevron-down'));
     right.append(chev);
     summary.append(titleWrap, right);
     summary.addEventListener('click', () => {
@@ -114,9 +115,8 @@ function renderClickUp() {
         toast(`There is no ${task.slackChannel || 'linked'} channel yet. Create it on the Slack page.`, 'error');
         return;
       }
-      app.expandedIds.add(ch.id);
-      app.renderAll();
       app.switchTab('slack');
+      window.omniViews.openChannel(ch.id);
     });
 
     actions.append(statusSelect, slackBtn);
@@ -125,7 +125,12 @@ function renderClickUp() {
     card.append(summary, body);
     list.append(card);
   });
-  if (filtered.length > MAX_ROWS) list.append(empty(`Showing ${MAX_ROWS} of ${filtered.length} tasks. Use the filters or the search box to find the others.`));
+  const left = filtered.length - shownRows;
+  if (left > 0) {
+    list.append(h('div', { class: 'list-more' },
+      h('small', { text: `Showing ${shownRows} of ${filtered.length} tasks` }),
+      h('button', { type: 'button', class: 'btn-secondary btn-sm', text: `Show ${Math.min(left, PAGE_SIZE)} more`, on: { click: () => { shownRows += PAGE_SIZE; renderClickUp(); } } })));
+  }
 }
 
 sync.register('clickup', async ({ manual }) => {
@@ -134,7 +139,7 @@ sync.register('clickup', async ({ manual }) => {
   const tasks = result.tasks || [];
   w.clickupProjects = result.projects || [];
   w.clickupTasks = [...tasks, ...w.clickupTasks.filter(t => t.source !== 'clickup-live')];
-  document.getElementById('cu-sync-meta').textContent = `Synced ${new Date(result.syncedAt).toLocaleTimeString()} · ${w.clickupProjects.length} projects, ${tasks.length} tasks`;
+  document.getElementById('cu-sync-meta').textContent = `Synced ${new Date(result.syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${app.plural(w.clickupProjects.length, 'project')}`;
   if (manual) app.addNotification('clickup', 'ClickUp workspace synced', `${w.clickupProjects.length} projects & ${tasks.length} tasks fetched`);
   app.saveWorkspace();
   return result;
@@ -145,6 +150,7 @@ document.getElementById('clickup-status-filters').addEventListener('click', even
   if (!button) return;
   setActivePill(event.currentTarget, button);
   activeClickupFilter = button.dataset.status;
+  shownRows = PAGE_SIZE;
   renderClickUp();
 });
 

@@ -21,11 +21,17 @@ require('./main/pipeline');
 require('./main/files');
 const { startUpdater } = require('./main/updater');
 
+// `npm start` gets its own ID, so it never mixes with an installed copy of OmniDesk.
+const APP_ID = app.isPackaged ? 'com.devcubix.omnidesk' : 'com.devcubix.omnidesk.dev';
+if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
+
 function createWindow() {
   const appIcon = path.join(__dirname, 'omnidesk.ico');
   state.mainWindow = new BrowserWindow({
     width: 1440,
     height: 900,
+    minWidth: 760,
+    minHeight: 560,
     icon: appIcon,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -36,6 +42,17 @@ function createWindow() {
     }
   });
   state.mainWindow.setIcon(appIcon);
+  if (process.platform === 'win32' && !app.isPackaged) {
+    // Under `npm start`, Electron keeps an "Electron" shortcut with the app's ID in the Start menu, and
+    // the taskbar would take its logo from there. An ID of its own makes the window use our icon.
+    state.mainWindow.setAppDetails({
+      appId: `${APP_ID}.window`,
+      appIconPath: appIcon,
+      appIconIndex: 0,
+      relaunchCommand: `"${process.execPath}" "${__dirname}"`,
+      relaunchDisplayName: 'OmniDesk'
+    });
+  }
   // The workspace only ever shows its own local pages: block navigation away
   // from them and never open new windows from page content.
   state.mainWindow.webContents.on('will-navigate', (event, url) => {
@@ -44,8 +61,6 @@ function createWindow() {
   state.mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   state.mainWindow.loadFile('login.html');
 }
-
-if (process.platform === 'win32') app.setAppUserModelId('com.devcubix.omnidesk');
 
 app.whenReady().then(() => {
   connectDB();

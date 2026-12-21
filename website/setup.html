@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en" class="setup-page">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniDesk database setup</title>
+  <meta name="description" content="Set up the SQL Server database for OmniDesk, on one computer or for a whole office, with commands you can copy.">
+  <meta name="theme-color" content="#e6ecef">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="setup.css">
+</head>
+<body>
+  <a class="skip" href="#install-sql">Skip to the first step</a>
+
+  <header class="top" id="top">
+    <a class="wordmark" href="index.html"><img src="logo.svg" alt="" width="26" height="26">OmniDesk</a>
+    <nav aria-label="On this page">
+      <a href="#install-sql">Database</a>
+      <a href="#settings">Settings</a>
+      <a href="#office">Office network</a>
+      <a href="#help">Problems</a>
+    </nav>
+    <span class="count" id="count" role="status">0 of 8 done</span>
+  </header>
+
+  <!-- The server in 3D (server-scene.js): every step adds its part. -->
+  <div class="stage" aria-hidden="true">
+    <canvas id="scene"></canvas>
+    <span class="stage-tag">Users</span><span class="stage-tag">ActivityLogs</span><span class="stage-tag">Candidates</span>
+    <img class="stage-fallback" src="logo.svg" alt="" width="640" height="640">
+  </div>
+
+  <main class="guide">
+    <section class="intro" data-step="0">
+      <h1 data-words>Give OmniDesk its database.</h1>
+      <p>OmniDesk keeps accounts, candidates and the activity log in Microsoft SQL Server. You set it up once, on one Windows computer.</p>
+      <p>Steps 1 to 6 are enough for one person. Do 7 as well if other computers in your office will use it.</p>
+      <a class="start" href="#install-sql">Start with step 1</a>
+    </section>
+
+    <section data-step="1" id="install-sql">
+      <h2>Install SQL Server</h2>
+      <p>Get the free <a href="https://www.microsoft.com/en-us/sql-server/sql-server-downloads">SQL Server Express</a> and choose <b>Basic</b>. When it finishes, also install <a href="https://learn.microsoft.com/en-us/ssms/install/install">SQL Server Management Studio</a>, the program you will type commands in.</p>
+      <p>Open Management Studio and connect with these values:</p>
+      <dl class="values">
+        <div><dt>Server name</dt><dd><code>localhost\SQLEXPRESS</code></dd></div>
+        <div><dt>Authentication</dt><dd>Windows Authentication</dd></div>
+        <div><dt>Trust server certificate</dt><dd>Ticked</dd></div>
+      </dl>
+    </section>
+
+    <section data-step="2" id="connections">
+      <h2>Let OmniDesk connect</h2>
+      <p>A new SQL Server Express refuses programs like OmniDesk until you change two settings.</p>
+      <h3>Allow passwords</h3>
+      <p>In Management Studio, right-click the server, open <b>Properties</b>, then <b>Security</b>. Choose <b>SQL Server and Windows Authentication mode</b> and press OK.</p>
+      <h3>Open port 1433</h3>
+      <ol>
+        <li>Open <b>SQL Server Configuration Manager</b> from the Start menu.</li>
+        <li>Under <b>SQL Server Network Configuration</b>, pick <b>Protocols for SQLEXPRESS</b> and enable <b>TCP/IP</b>.</li>
+        <li>Double-click TCP/IP and go to the bottom of <b>IP Addresses</b>. Under <b>IPAll</b>, empty <b>TCP Dynamic Ports</b> and set <b>TCP Port</b> to <code>1433</code>.</li>
+        <li>Under <b>SQL Server Services</b>, right-click <b>SQL Server (SQLEXPRESS)</b> and restart it. Both settings start working now.</li>
+      </ol>
+    </section>
+
+    <section data-step="3" id="database">
+      <h2>Create the database</h2>
+      <p>In Management Studio press <b>New Query</b>, paste this and press <b>Execute</b>.</p>
+      <pre data-copy><code>CREATE DATABASE OmniDeskDB;</code></pre>
+      <p>That is all. OmniDesk creates its three tables the first time it connects, and adds anything new after an update.</p>
+    </section>
+
+    <section data-step="4" id="login">
+      <h2>Make a login for OmniDesk</h2>
+      <p>This login can open only OmniDeskDB. Use it instead of <code>sa</code>, which controls the whole server. Put your own password in the second line before you run it.</p>
+      <pre data-copy><code>USE master;
+CREATE LOGIN omnidesk WITH PASSWORD = 'your-password-here';
+GO
+USE OmniDeskDB;
+CREATE USER omnidesk FOR LOGIN omnidesk;
+ALTER ROLE db_datareader ADD MEMBER omnidesk;
+ALTER ROLE db_datawriter ADD MEMBER omnidesk;
+ALTER ROLE db_ddladmin ADD MEMBER omnidesk;
+GO</code></pre>
+      <p>Keep the password somewhere safe. You need it in the next step.</p>
+    </section>
+
+    <section data-step="5" id="settings">
+      <h2>Tell OmniDesk where it is</h2>
+      <p><a href="index.html">Install OmniDesk</a>, then run this in PowerShell. It creates the settings file if there is none and opens it.</p>
+      <pre data-copy><code>$f = "$env:APPDATA\OmniDesk\.env"; if (!(Test-Path $f)) { New-Item $f -Force | Out-Null }; notepad $f</code></pre>
+      <fieldset class="maker">
+        <legend>Where is SQL Server?</legend>
+        <label><input type="radio" name="where" value="here" id="where-here" checked> On this computer</label>
+        <label><input type="radio" name="where" value="there" id="where-there"> On another computer in the office</label>
+        <label class="host" id="host-row" hidden>Its name or IP address <input type="text" id="host" value="OFFICE-PC" autocomplete="off" spellcheck="false"></label>
+      </fieldset>
+      <p>Paste these lines into the file, write your password after <code>DB_PASSWORD=</code> and save.</p>
+      <pre data-copy><code id="env">DB_SERVER=localhost
+DB_PORT=1433
+DB_NAME=OmniDeskDB
+DB_USER=omnidesk
+DB_PASSWORD=</code></pre>
+      <p>Keys for Gmail, LinkedIn, ClickUp and Slack go in the same file. The <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/OAUTH_SETUP_GUIDE.md">app keys guide</a> shows where to get them, and you can add them later.</p>
+    </section>
+
+    <section data-step="6" id="account">
+      <h2>Create the first account</h2>
+      <p>Close OmniDesk if it is open and start it again, so it reads the file. Then register on the first screen.</p>
+      <p><b>The first account becomes the admin.</b> Create it yourself before anyone else gets the app. Everyone after you starts as an employee, and you can change that under Team &amp; activity.</p>
+      <p>OmniDesk then shows a recovery code. Write it down, because it is how you get back in if you forget your password.</p>
+    </section>
+
+    <section data-step="7" id="office">
+      <h2>Connect the other computers</h2>
+      <p>First, on the <b>database computer</b>, open PowerShell as administrator. This lets in computers on the same network and nobody else:</p>
+      <pre data-copy><code>New-NetFirewallRule -DisplayName "OmniDesk database" -Direction Inbound -Protocol TCP -LocalPort 1433 -RemoteAddress LocalSubnet -Profile Domain,Private -Action Allow</code></pre>
+      <p>Run <code>hostname</code> there too. It prints the name the others need.</p>
+      <p>Then, on <b>each other computer</b>, check that it can reach the database. Put the name in place of OFFICE-PC:</p>
+      <pre data-copy><code>Test-NetConnection OFFICE-PC -Port 1433</code></pre>
+      <p>When it says <b>TcpTestSucceeded : True</b>, install OmniDesk and do step 5 there with <b>On another computer</b> chosen. The database computer has to stay on while people work.</p>
+      <p class="aside">Everyone signs in with their own account. Each person has their own candidate board, and the admin sees the whole team and its activity.</p>
+    </section>
+
+    <section data-step="8" id="backup">
+      <h2>Keep a copy</h2>
+      <p>Run this in Management Studio every week or so. SQL Server puts the file in its own Backup folder.</p>
+      <pre data-copy><code>BACKUP DATABASE OmniDeskDB TO DISK = 'OmniDeskDB.bak' WITH INIT;</code></pre>
+      <p>Copy the file to another drive as well. A backup on the same computer is lost with it. Resumes and each person&rsquo;s app connections are not in the database, they stay on that person&rsquo;s computer.</p>
+    </section>
+  </main>
+
+  <section class="solid help" id="help">
+    <div class="asks">
+      <h2>If it does not connect</h2>
+      <div>
+        <details open><summary>&ldquo;Cannot reach the OmniDesk database&rdquo; on the database computer</summary><p>Check three things in this order: SQL Server (SQLEXPRESS) says Running in Configuration Manager, TCP Port under IPAll is 1433, and you restarted the service after step 2.</p></details>
+        <details><summary>The port is open but it still cannot sign in</summary><p>Try the omnidesk login in Management Studio with SQL Server Authentication. If that fails too, the password is different or step 2 still has Windows Authentication only. If it works, compare the password with the one in your .env file.</p></details>
+        <details><summary>It works here, but not on the other computers</summary><p>TcpTestSucceeded says False when the firewall rule is missing, the network is set to Public on the database computer, or the name is wrong. Try the IP address in place of the name.</p></details>
+        <details><summary>I changed .env and nothing happened</summary><p>OmniDesk reads it only when it starts, so close it completely and open it again. Also check in File Explorer, with file extensions shown, that the file is called .env and not .env.txt.</p></details>
+      </div>
+    </div>
+    <p class="next"><a href="index.html#start">Back to the download</a></p>
+  </section>
+
+  <footer class="solid foot">
+    <p>OmniDesk is a student project by Devcubix. It is not affiliated with Microsoft.</p>
+  </footer>
+
+  <script type="module" src="setup.js"></script>
+  <script type="module" src="server-scene.js"></script>
+</body>
+</html>

@@ -2,7 +2,7 @@ omniDefine('slack-page', function (module, require) {
 // Slack page: channel list, workspace sync and creating channels.
 const app = require('./app');
 const sync = require('./sync');
-const { empty, toast } = require('./shared');
+const { icon, empty, toast } = require('./shared');
 
 const memberCount = channel => channel.memberCount ?? (channel.members || []).length;
 /** Slack's count can be higher than the names we have: bots, big channels, or no permission. */
@@ -29,7 +29,7 @@ function renderSlack() {
   document.getElementById('sl-stat-alerts').textContent = String(slackUnread);
 
   const wsPill = document.getElementById('slack-workspace-pill');
-  wsPill.textContent = slConn?.connected ? `Connected: ${workspaceName}` : 'Not connected — connect in Profile';
+  wsPill.textContent = slConn?.connected ? `Connected: ${workspaceName}` : 'Not connected — connect in Settings';
   wsPill.className = `pill ${slConn?.connected ? 'pill-live' : 'pill-pending'}`;
 
   const wsSummary = document.getElementById('slack-workspaces-summary');
@@ -40,14 +40,14 @@ function renderSlack() {
     const wsInfo = document.createElement('div');
     wsInfo.className = 'sub-row-info';
     const wsTitle = document.createElement('strong');
-    wsTitle.textContent = `${workspaceName} Workspace`;
+    wsTitle.textContent = workspaceName;
     const wsSub = document.createElement('small');
-    wsSub.textContent = `${app.workspace.slackChannels.length} channels · ${uniqueMembers.size} live members`;
+    wsSub.textContent = `${app.plural(app.workspace.slackChannels.length, 'channel')} · ${app.plural(uniqueMembers.size, 'member')}`;
     wsInfo.append(wsTitle, wsSub);
-    wsRow.append(wsInfo, app.makePill('Live Connected', 'pill-live'));
+    wsRow.append(wsInfo, app.makePill('Connected', 'pill-live'));
     wsSummary.append(wsRow);
   } else {
-    wsSummary.append(empty('Connect your Slack account in Profile → Connected Accounts to load your live workspace & members.'));
+    wsSummary.append(empty('Connect your Slack account in Settings → Connected Accounts to load your live workspace & members.'));
   }
 
   const list = document.getElementById('slack-channels-list');
@@ -56,7 +56,7 @@ function renderSlack() {
     const msg = app.workspace.slackMissingChannelsScope
       ? 'Slack workspace & members loaded live. To list live Slack channels too, add "channels:read" under User Token Scopes in Slack Dashboard and reconnect, or click "+ Create Channel".'
       : slConn?.connected
-        ? 'No channels loaded yet. Click "+ Create Channel" or run the Hiring Pipeline.'
+        ? 'No channels loaded yet. Click "+ Create Channel" or use Hire someone.'
         : 'No Slack channels to show yet.';
     list.append(empty(msg));
     return;
@@ -75,15 +75,14 @@ function renderSlack() {
     const title = document.createElement('strong');
     title.textContent = channel.name;
     const sub = document.createElement('small');
-    sub.textContent = `Project: ${channel.linkedProject} · ${memberCount(channel)} member${memberCount(channel) === 1 ? '' : 's'}`;
+    sub.textContent = [app.plural(memberCount(channel), 'member'), channel.linkedProject].filter(Boolean).join(' · ');
     titleWrap.append(title, sub);
 
     const right = document.createElement('div');
     right.className = 'expand-right';
-    right.append(app.makePill(channel.linkedProject, 'pill-slack'));
     const chev = document.createElement('span');
     chev.className = 'chevron';
-    chev.textContent = '▾';
+    chev.append(icon('chevron-down'));
     right.append(chev);
     summary.append(titleWrap, right);
     summary.addEventListener('click', () => {
@@ -136,7 +135,7 @@ sync.register('slack', async ({ manual }) => {
   // Keep the last known channels when Slack could not list them this time.
   const listed = result.channels.length || !(result.missingChannelsScope || result.warnings.length);
   if (listed) w.slackChannels = [...result.channels, ...w.slackChannels.filter(c => c.source !== 'slack-live')];
-  if (manual) app.addNotification('slack', `Synced ${result.workspace.name}`, `${w.slackMembers.length} members, ${result.channels.length} channels`);
+  if (manual) app.addNotification('slack', `Synced ${result.workspace.name}`, `${app.plural(w.slackMembers.length, 'member')}, ${app.plural(result.channels.length, 'channel')}`);
   app.saveWorkspace();
   return result;
 });

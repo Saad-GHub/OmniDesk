@@ -57,6 +57,7 @@ function open(prefill = {}) {
   el('pipe-clickup-checklist').checked = false;
   showStage('form');
   modal.hidden = false;
+  el('pipe-candidate-name').focus();
 }
 
 function readForm() {
@@ -97,7 +98,7 @@ async function preview() {
     if (run !== previewRun) return;
     el('pipe-preview-title').textContent = `Hire ${request.payload.candidateName} as ${request.payload.candidateRole}`;
     el('pipe-plan').replaceChildren(
-      h('li', { class: 'plan-step is-do' }, icon('user-check'), h('span', { text: 'Add them to Hired Workers with an onboarding checklist.' }), icon('circle-check', 'mini-icon')),
+      h('li', { class: 'plan-step is-do' }, icon('user-check'), h('span', { text: 'Add them to your new hires with an onboarding checklist.' }), icon('circle-check', 'mini-icon')),
       ...plan.steps.map(step => stepRow(step.app, step.kind, step.text)));
     el('pipe-invite-wrap').hidden = !plan.canInvite;
     el('pipe-invite-label').textContent = `Also invite ${request.payload.candidateEmail} to the "${plan.clickupTeam}" ClickUp workspace`;
@@ -166,7 +167,7 @@ async function confirm() {
     const failed = report.steps.some(step => !step.ok);
     el('pipe-result-title').textContent = failed ? 'Hired, but some steps failed' : `${request.payload.candidateName} is hired`;
     el('pipe-result-list').replaceChildren(
-      h('li', { class: 'plan-step is-ok' }, icon('user-check'), h('span', { text: 'Added to Hired Workers in OmniDesk' }), icon('circle-check', 'mini-icon')),
+      h('li', { class: 'plan-step is-ok' }, icon('user-check'), h('span', { text: 'Added to your new hires in OmniDesk' }), icon('circle-check', 'mini-icon')),
       ...report.steps.map(step => stepRow(step.app, step.ok ? 'ok' : 'failed', step.text)),
       ...report.notDone.map(text => h('li', { class: 'plan-step is-warn' }, icon('triangle-alert'), h('span', { text }), h('span'))));
     showStage('result');
@@ -180,7 +181,7 @@ async function confirm() {
 }
 
 app.openPipelineModal = open;
-['btn-quick-onboard', 'btn-home-run-pipeline', 'btn-linkedin-quick-hire'].forEach(id => el(id).addEventListener('click', () => open()));
+el('btn-quick-onboard').addEventListener('click', () => open());
 el('pipe-clickup-task').addEventListener('change', matchChannel);
 el('pipe-add-slack').addEventListener('change', event => { el('pipe-slack-channel-wrap').hidden = !event.target.checked; });
 el('pipeline-form').addEventListener('submit', event => { event.preventDefault(); preview(); });

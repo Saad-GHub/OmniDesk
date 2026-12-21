@@ -1,7 +1,7 @@
 // Gmail: inbox lists, LinkedIn notification feed, reading, drafting and sending.
 const { apiJson, jsonBody, collectPages, mapLimit } = require('./api');
-const { buildLinkedInFeed } = require('../linkedin-email');
-const { buildMessage, toGmailRaw, messageText, replySubject, parseRecipients } = require('../mime');
+const { buildLinkedInFeed, isFromLinkedIn } = require('../linkedin-email');
+const { buildMessage, toGmailRaw, messageText, cleanSnippet, replySubject, parseRecipients } = require('../mime');
 const { recordActivity } = require('./db');
 const { handle, requireUser } = require('./ipc');
 const { accessToken, requireSaved, markSynced } = require('./accounts');
@@ -14,7 +14,7 @@ function toEmail(item) {
   return {
     id: item.id,
     threadId: item.threadId,
-    snippet: item.snippet || '',
+    snippet: cleanSnippet(item.snippet),
     subject: headers.subject || '(No subject)',
     from: headers.from || 'Unknown sender',
     date: headers.date || '',
@@ -40,7 +40,9 @@ async function listEmails(query, maxResults, knownEmails = new Map()) {
   });
 }
 
+/** Hiring emails that did not come through LinkedIn. */
 function extractCandidateFromEmail(email) {
+  if (isFromLinkedIn(email.from)) return null;
   const haystack = `${email.from} ${email.subject} ${email.snippet}`.toLowerCase();
   if (!/linkedin|application|applied|candidate|resume|\bcv\b|interview|hiring|developer|engineer|designer/.test(haystack)) return null;
   const address = (email.from.match(/<([^>]+)>/) || email.from.match(/([^\s<>]+@[^\s<>]+)/))?.[1]?.trim() || '';

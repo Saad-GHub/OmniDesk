@@ -88,7 +88,7 @@ function gmailUrl(threadId) {
   return `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(threadId)}`;
 }
 
-const GMAIL_SCOPE_HELP = 'Gmail read permission is missing. Go to Profile → Connected Accounts, disconnect Gmail, connect again and TICK the "Read your email" checkbox on the Google screen.';
+const GMAIL_SCOPE_HELP = 'Gmail read permission is missing. Go to Settings → Connected Accounts, disconnect Gmail, connect again and TICK the "Read your email" checkbox on the Google screen.';
 /** Turn provider errors into something the user can act on. */
 function friendlyError(error) {
   const text = window.omni?.readableError(error) || String(error?.message || error || '');

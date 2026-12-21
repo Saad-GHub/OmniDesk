@@ -4,6 +4,8 @@ const { h, icon, brand, timeAgo } = require('./shared');
 const { upcomingInterviews, fmtTime } = require('./candidate');
 
 const ws = () => window.omni.workspace;
+const SHORT_LIST = 5;
+let showAll = false;
 
 function attentionItems() {
   const w = ws();
@@ -27,7 +29,7 @@ function attentionItems() {
   }));
 
   (w.clickupTasks || []).filter(t => t.status !== 'completed' && ['urgent', 'high'].includes(String(t.priority || '').toLowerCase())).slice(0, 3).forEach(t => items.push({
-    app: 'clickup', title: `${String(t.priority).toUpperCase()}: ${t.title}`, sub: `${t.project} · ${t.assignees?.length ? t.assignees.join(', ') : 'Unassigned'}`,
+    app: 'clickup', title: `${{ urgent: 'Urgent', high: 'High priority' }[String(t.priority).toLowerCase()]}: ${t.title}`, sub: `${t.project} · ${t.assignees?.length ? t.assignees.join(', ') : 'Unassigned'}`,
     action: 'Open', run: () => window.omniViews.openTaskDetail(t.id)
   }));
 
@@ -52,7 +54,7 @@ function attentionItems() {
 
   const missing = ['gmail', 'clickup', 'slack'].filter(p => !omni.accounts[p]?.connected);
   if (missing.length) {
-    items.push({ app: missing[0], title: `Connect ${missing.map(p => p[0].toUpperCase() + p.slice(1)).join(', ')}`, sub: 'Profile → Connected Accounts', action: 'Connect', run: () => omni.switchTab('profile') });
+    items.push({ app: missing[0], title: `Connect ${missing.map(p => ({ gmail: 'Gmail', clickup: 'ClickUp', slack: 'Slack' }[p])).join(', ')}`, sub: 'Settings → Connected Accounts', action: 'Connect', run: () => omni.switchTab('profile') });
   }
   return items;
 }
@@ -70,11 +72,15 @@ function renderAttention() {
     box.replaceChildren(h('div', { class: 'all-clear' }, icon('party-popper'), h('strong', { text: 'All caught up' }), h('small', { text: 'No new applicants, messages or urgent tasks right now.' })));
     return;
   }
-  box.replaceChildren(...items.slice(0, 8).map(item => h('div', { class: 'attention-row' },
+  const shown = showAll ? items : items.slice(0, SHORT_LIST);
+  box.replaceChildren(...shown.map(item => h('div', { class: 'attention-row' },
     h('span', { class: 'attention-app' }, brand(item.app)),
     h('div', { class: 'sub-row-info' }, h('strong', { text: item.title }), h('small', { text: item.sub })),
     h('button', { class: 'btn-secondary btn-sm', text: item.action, on: { click: item.run } })
-  )));
+  )), ...(items.length > SHORT_LIST ? [h('button', {
+    type: 'button', class: 'btn-text list-toggle', text: showAll ? 'Show fewer' : `Show ${items.length - SHORT_LIST} more`,
+    on: { click: () => { showAll = !showAll; renderAttention(); } }
+  })] : []));
 }
 
 function renderStageBar() {

@@ -8,7 +8,8 @@ const { handle, requireUser } = require('./ipc');
 const { providers, getCredential, signInWithProvider } = require('./oauth');
 
 const accountsPath = () => path.join(app.getPath('userData'), 'connected-accounts.dat');
-const label = provider => `${provider[0].toUpperCase()}${provider.slice(1)}`;
+const LABELS = { gmail: 'Gmail', slack: 'Slack', linkedin: 'LinkedIn', clickup: 'ClickUp' };
+const label = provider => LABELS[provider] || provider;
 
 function readAccounts() {
   if (!fs.existsSync(accountsPath())) return {};
@@ -41,7 +42,7 @@ function patchAccount(userId, provider, patch) {
 
 function requireSaved(provider) {
   const saved = userAccounts()[provider];
-  if (!saved) throw new Error(`Connect ${label(provider)} from Profile first.`);
+  if (!saved) throw new Error(`Connect ${label(provider)} in Settings first.`);
   return saved;
 }
 

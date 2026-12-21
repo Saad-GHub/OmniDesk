@@ -1,9 +1,7 @@
 omniDefine('notifications', function (module, require) {
-// Notification lists: home card, drawer and each provider page.
+// Notification lists: the bell's drawer and each provider page.
 const app = require('./app');
 const { empty, setActivePill } = require('./shared');
-
-let activeNotifFilter = 'all';
 
 function createNotificationCard(item) {
   const row = document.createElement('div');
@@ -51,15 +49,6 @@ function renderNotifications() {
     }
   });
 
-  const homeList = document.getElementById('home-notifications-list');
-  homeList.replaceChildren();
-  const homeItems = app.workspace.notifications.filter(n => activeNotifFilter === 'all' || n.app === activeNotifFilter).slice(0, 6);
-  if (!homeItems.length) {
-    homeList.append(empty('No live notifications yet. Connect or sync your accounts to see updates.'));
-  } else {
-    homeItems.forEach(item => homeList.append(createNotificationCard(item)));
-  }
-
   const drawerList = document.getElementById('drawer-notifications-list');
   drawerList.replaceChildren();
   const drawerFilter = document.querySelector('#drawer-notif-filters .filter-pill.active')?.dataset.app || 'all';
@@ -79,23 +68,17 @@ function renderNotifications() {
     const container = document.getElementById(elId);
     container.replaceChildren();
     const list = app.workspace.notifications.filter(n => n.app === source);
-    if (!list.length) {
-      container.append(empty(`No ${source} notifications yet.`));
-    } else {
-      list.forEach(item => container.append(createNotificationCard(item)));
-    }
+    container.closest('.card').hidden = !list.length; // an empty card only takes up space
+    list.forEach(item => container.append(createNotificationCard(item)));
   });
 }
 
-for (const [group, apply] of [['home-notif-filters', source => { activeNotifFilter = source; }], ['drawer-notif-filters', () => {}]]) {
-  document.getElementById(group).addEventListener('click', event => {
-    const button = event.target.closest('.filter-pill');
-    if (!button) return;
-    setActivePill(event.currentTarget, button);
-    apply(button.dataset.app);
-    renderNotifications();
-  });
-}
+document.getElementById('drawer-notif-filters').addEventListener('click', event => {
+  const button = event.target.closest('.filter-pill');
+  if (!button) return;
+  setActivePill(event.currentTarget, button);
+  renderNotifications();
+});
 document.getElementById('btn-mark-all-read').addEventListener('click', () => {
   app.workspace.notifications.forEach(n => { n.unread = false; });
   app.saveWorkspace();
@@ -107,8 +90,22 @@ document.getElementById('btn-clear-notifs').addEventListener('click', () => {
   renderNotifications();
 });
 const drawer = document.getElementById('notifications-drawer');
-document.getElementById('btn-notifications').addEventListener('click', () => { drawer.hidden = !drawer.hidden; });
-document.getElementById('btn-close-notif-drawer').addEventListener('click', () => { drawer.hidden = true; });
+const bell = document.getElementById('btn-notifications');
+function showDrawer(open) {
+  drawer.hidden = !open;
+  bell.setAttribute('aria-expanded', String(open));
+}
+bell.addEventListener('click', () => showDrawer(drawer.hidden));
+document.getElementById('btn-close-notif-drawer').addEventListener('click', () => { showDrawer(false); bell.focus(); });
+document.addEventListener('omni:tab', () => showDrawer(false));
+document.addEventListener('pointerdown', event => {
+  if (!drawer.hidden && !drawer.contains(event.target) && !bell.contains(event.target)) showDrawer(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || drawer.hidden || drawer.inert) return; // inert: a popup is open and Escape closes that
+  showDrawer(false);
+  bell.focus();
+});
 
 module.exports = { render: renderNotifications };
 });

@@ -68,10 +68,14 @@ const app = {
     upgradeWorkspace(app.workspace);
   },
 
+  /** plural(1, 'member') -> "1 member" */
+  plural: (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`,
+
   async saveWorkspace() {
     if (savingBlocked) return false;
     try {
       const result = await app.invoke('save-workspace-state', app.workspace);
+      app.showDatabase(!result.candidatesPending);
       const problem = result.candidatesPending ? 'The database is not reachable. Candidates are kept on this PC and saved to SQL Server the next time OmniDesk opens.' : '';
       if (problem && problem !== lastSaveProblem) window.omniToast?.(problem, 'error');
       lastSaveProblem = problem;
@@ -82,6 +86,15 @@ const app = {
       lastSaveProblem = problem;
       return false;
     }
+  },
+
+  showDatabase(connected) {
+    const status = document.getElementById('db-status-indicator');
+    const text = connected ? 'Database connected' : 'Database not reachable';
+    status.classList.toggle('connected', connected);
+    status.classList.toggle('disconnected', !connected);
+    status.title = text;
+    status.querySelector('.status-text').textContent = text;
   },
 
   /** `background` renders wait while the user is typing in a card, so their text is not lost. */
@@ -99,7 +112,10 @@ const app = {
 
   switchTab(targetTab) {
     document.querySelectorAll('.sidebar .nav-btn').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-tab') === targetTab);
+      const isCurrent = btn.getAttribute('data-tab') === targetTab;
+      btn.classList.toggle('active', isCurrent);
+      if (isCurrent) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
     });
     document.querySelectorAll('.main-content > .tab-pane').forEach(pane => {
       pane.classList.toggle('active', pane.id === `tab-${targetTab}`);

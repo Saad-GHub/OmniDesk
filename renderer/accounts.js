@@ -19,11 +19,8 @@ function apply(result) {
   app.role = result.role || 'Employee';
   app.username = result.username || '';
   const isAdmin = app.role === 'Admin';
-  document.getElementById('home-role-pill').textContent = `Role: ${app.role}`;
-  document.getElementById('rbac-access-pill').textContent = isAdmin ? 'Admin View' : 'Employee View';
-  ['btn-quick-onboard', 'btn-home-run-pipeline', 'btn-linkedin-quick-hire'].forEach(id => {
-    document.getElementById(id).hidden = !isAdmin;
-  });
+  document.getElementById('rbac-access-pill').textContent = isAdmin ? 'You are an admin' : 'View only';
+  document.getElementById('btn-quick-onboard').hidden = !isAdmin;
 
   const preferred = ['gmail', 'slack', 'linkedin', 'clickup'].map(p => app.accounts[p]?.account).find(Boolean);
   const displayName = app.workspace.profileName || preferred?.name || result.username || 'OmniDesk User';

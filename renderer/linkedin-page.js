@@ -1,7 +1,7 @@
 omniDefine('linkedin-page', function (module, require) {
 // LinkedIn page: message inbox and other hiring emails.
 const app = require('./app');
-const { empty, openExternal, setActivePill } = require('./shared');
+const { icon, empty, openExternal, setActivePill } = require('./shared');
 
 let activeLinkedinMsgFilter = 'all';
 
@@ -18,7 +18,7 @@ function renderLinkedIn() {
   const liConnected = app.accounts.linkedin?.connected;
   connPill.textContent = liConnected
     ? `Connected: ${app.accounts.linkedin.account?.name || app.accounts.linkedin.account?.email || 'LinkedIn'}`
-    : 'Not connected — connect in Profile';
+    : 'Not connected — connect in Settings';
   connPill.className = `pill ${liConnected ? 'pill-live' : 'pill-pending'}`;
 
   const msgList = document.getElementById('linkedin-messages-list');
@@ -27,7 +27,7 @@ function renderLinkedIn() {
   if (!filteredMsgs.length) {
     msgList.append(empty(app.accounts.gmail?.connected
       ? 'No LinkedIn message emails found yet. Click "Sync LinkedIn emails" above.'
-      : 'Connect Gmail in Profile → Connected Accounts — LinkedIn messages are read from LinkedIn notification emails.'));
+      : 'Connect Gmail in Settings → Connected Accounts — LinkedIn messages are read from LinkedIn notification emails.'));
   } else {
     filteredMsgs.forEach(msg => {
       const card = document.createElement('div');
@@ -50,7 +50,7 @@ function renderLinkedIn() {
       right.append(app.makePill(msg.status, `pill-${msg.status}`));
       const chev = document.createElement('span');
       chev.className = 'chevron';
-      chev.textContent = '▾';
+      chev.append(icon('chevron-down'));
       right.append(chev);
       summary.append(titleWrap, right);
       summary.addEventListener('click', () => {
@@ -131,8 +131,8 @@ function renderLinkedIn() {
   const detected = app.workspace.detectedCandidates || [];
   if (!detected.length) {
     const msg = app.accounts.gmail?.connected
-      ? 'No hiring, LinkedIn, or application emails detected in your latest Gmail inbox.'
-      : 'Connect Gmail in Profile → Connected Accounts to automatically detect hiring & LinkedIn candidate emails.';
+      ? 'No applications from outside LinkedIn in your latest emails.'
+      : 'Connect Gmail in Settings → Connected Accounts to find applications sent by email.';
     detectedList.append(empty(msg));
   } else {
     detected.forEach(cand => {
@@ -147,11 +147,10 @@ function renderLinkedIn() {
       info.append(title, sub);
       const actions = document.createElement('div');
       actions.className = 'sub-row-actions';
-      actions.append(app.makePill('Gmail Live', 'pill-gmail'));
       if (app.role === 'Admin') {
         const btn = document.createElement('button');
         btn.className = 'btn-primary btn-sm';
-        btn.textContent = 'Import to Pipeline';
+        btn.textContent = 'Hire';
         btn.addEventListener('click', () => {
           app.openPipelineModal({ name: cand.name, email: cand.email, role: cand.role });
         });

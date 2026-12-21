@@ -80,7 +80,7 @@ function composeEmail({ to = '', subject = '', body = '', replyTo = null } = {})
     try {
       const result = await omni().invoke('gmail-compose', { to: toInput.value, cc: ccInput.value, subject: subjectInput.value, body: area.value, replyToMessageId: replyTo?.id, draft });
       if (result.missingScope) {
-        toast('Gmail has not given OmniDesk permission to write emails. In Profile → Connected Accounts, disconnect Gmail, connect it again and tick every box on the Google page.', 'error');
+        toast('Gmail has not given OmniDesk permission to write emails. In Settings → Connected Accounts, disconnect Gmail, connect it again and tick every box on the Google page.', 'error');
         return;
       }
       dialog.close();
@@ -111,7 +111,7 @@ async function readEmail(email) {
 function row(email) {
   const isLinkedIn = /linkedin/i.test(email.from);
   return h('article', { class: `gmail-message gmail-row${email.unread ? ' unread' : ''}` },
-    h('div', { class: 'gmail-message-copy clickable-row', role: 'button', tabindex: '0', on: { click: () => readEmail(email), keydown: e => { if (e.key === 'Enter') readEmail(email); } } },
+    h('div', { class: 'gmail-message-copy clickable-row', role: 'button', tabindex: '0', on: { click: () => readEmail(email) } },
       h('div', { class: 'gmail-row-top' },
         h('span', { class: 'gmail-from', text: senderName(email.from) }),
         isLinkedIn ? h('span', { class: 'pill pill-linkedin', text: 'LinkedIn' }) : HIRING_RE.test(`${email.subject} ${email.snippet}`) ? h('span', { class: 'pill pill-pending', text: 'Hiring' }) : null),
@@ -136,7 +136,7 @@ function render() {
   const pill = document.getElementById('gm-conn-pill');
   if (pill) {
     const acct = omni().accounts.gmail;
-    pill.textContent = acct?.connected ? `Connected: ${acct.account?.email || 'Gmail'}` : 'Not connected — connect in Profile';
+    pill.textContent = acct?.connected ? `Connected: ${acct.account?.email || 'Gmail'}` : 'Not connected — connect in Settings';
     pill.className = `pill ${acct?.connected ? 'pill-live' : 'pill-pending'}`;
   }
   document.getElementById('gm-stat-unread').textContent = String(emails.filter(e => e.unread).length);
@@ -145,7 +145,7 @@ function render() {
   document.getElementById('gm-stat-sync').textContent = lastSync ? new Date(lastSync).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
   document.getElementById('gm-stat-sync-sub').textContent = loading ? 'Syncing…' : lastSync ? `${emails.length} emails in this view` : 'Not synced yet';
 
-  if (!connected()) list.replaceChildren(empty('Connect Gmail in Profile → Connected Accounts to see your inbox here.'));
+  if (!connected()) list.replaceChildren(empty('Connect Gmail in Settings → Connected Accounts to see your inbox here.'));
   else if (loading && !emails.length) list.replaceChildren(skeleton(5, 'Loading your inbox…'));
   else if (error) list.replaceChildren(empty(error));
   else if (!emails.length) list.replaceChildren(empty('No emails match this view.'));
@@ -155,7 +155,7 @@ function render() {
 function bind() {
   document.getElementById('btn-gm-compose').addEventListener('click', () => {
     if (connected()) composeEmail();
-    else toast('Connect Gmail in Profile → Connected Accounts first.', 'error');
+    else toast('Connect Gmail in Settings → Connected Accounts first.', 'error');
   });
   document.getElementById('gm-filters')?.addEventListener('click', e => {
     const btn = e.target.closest('.filter-pill');

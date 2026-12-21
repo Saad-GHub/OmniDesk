@@ -219,7 +219,7 @@ function remind() {
 
 function renderUpcoming() {
   const list = upcomingInterviews();
-  el('home-interviews').replaceChildren(...(list.length ? list.slice(0, 5).map(({ candidate, interview }) => h('div', { class: 'sub-row clickable-row', on: { click: () => openCandidate(candidate.id) } },
+  el('home-interviews').replaceChildren(...(list.length ? list.slice(0, 5).map(({ candidate, interview }) => h('div', { class: 'sub-row clickable-row', role: 'button', tabindex: '0', on: { click: () => openCandidate(candidate.id) } },
     h('div', { class: 'sub-row-info' }, h('strong', { text: candidate.name }), h('small', { text: [fmtTime(interview.startsAt), interview.kind, interview.interviewer].filter(Boolean).join(' · ') })))) : [empty('No interviews scheduled. Open a candidate to plan one.')]));
 }
 

@@ -23,12 +23,12 @@ searchInput.addEventListener('input', () => {
   });
   app.workspace.clickupTasks.forEach(t => {
     if (t.title.toLowerCase().includes(query) || t.project.toLowerCase().includes(query)) {
-      results.push({ label: `${t.project}: ${t.title}`, app: 'clickup', id: t.id });
+      results.push({ label: `${t.project}: ${t.title}`, app: 'clickup', run: () => window.omniViews.openTaskDetail(t.id) });
     }
   });
   app.workspace.slackChannels.forEach(c => {
-    if (c.name.toLowerCase().includes(query) || c.linkedProject.toLowerCase().includes(query)) {
-      results.push({ label: `${c.name} (${c.linkedProject})`, app: 'slack', id: c.id });
+    if (c.name.toLowerCase().includes(query) || (c.linkedProject || '').toLowerCase().includes(query)) {
+      results.push({ label: c.linkedProject ? `${c.name} (${c.linkedProject})` : c.name, app: 'slack', id: c.id });
     }
   });
 
@@ -37,12 +37,13 @@ searchInput.addEventListener('input', () => {
     searchDropdown.append(empty('No matching candidates, jobs, tasks or channels.'));
   } else {
     results.slice(0, 8).forEach(res => {
-      const item = document.createElement('div');
+      const item = document.createElement('button');
+      item.type = 'button';
       item.className = 'search-result-item';
       const strong = document.createElement('strong');
       strong.textContent = res.label;
       const span = document.createElement('span');
-      span.textContent = res.app.toUpperCase();
+      span.textContent = { linkedin: 'LinkedIn', clickup: 'ClickUp', slack: 'Slack' }[res.app];
       item.append(strong, span);
       item.addEventListener('click', () => {
         if (res.id) app.expandedIds.add(res.id);
@@ -67,17 +68,17 @@ const cmdModal = document.getElementById('command-palette-modal');
 const cmdInput = document.getElementById('command-palette-input');
 const cmdList = document.getElementById('command-palette-list');
 const commands = [
-  { label: 'Go to Home Dashboard', hint: 'Tab', run: () => app.switchTab('home') },
-  { label: 'Go to LinkedIn Hiring & Messages', hint: 'Tab', run: () => app.switchTab('linkedin') },
-  { label: 'Go to ClickUp Projects & Sprints', hint: 'Tab', run: () => app.switchTab('clickup') },
-  { label: 'Go to Slack Workspaces', hint: 'Tab', run: () => app.switchTab('slack') },
-  { label: 'Go to Gmail Inbox', hint: 'Tab', run: () => app.switchTab('gmail') },
-  { label: 'Go to Audit Log & Team Roles', hint: 'Tab', run: () => app.switchTab('audit') },
-  { label: 'Go to Profile & Settings', hint: 'Tab', run: () => app.switchTab('profile') },
-  { label: 'Launch Hiring Pipeline (Quick Onboard)', hint: 'Action', adminOnly: true, run: () => app.openPipelineModal() },
-  { label: 'Sync All Connected Accounts', hint: 'Action', run: () => document.getElementById('btn-sync-all').click() },
-  { label: 'Toggle Light / Dark Mode', hint: 'Theme', run: () => document.getElementById('btn-theme-toggle').click() },
-  { label: 'Sign Out', hint: 'Auth', run: () => document.getElementById('btn-logout').click() }
+  { label: 'Go to Home', hint: 'Page', run: () => app.switchTab('home') },
+  { label: 'Go to LinkedIn', hint: 'Page', run: () => app.switchTab('linkedin') },
+  { label: 'Go to ClickUp', hint: 'Page', run: () => app.switchTab('clickup') },
+  { label: 'Go to Slack', hint: 'Page', run: () => app.switchTab('slack') },
+  { label: 'Go to Gmail', hint: 'Page', run: () => app.switchTab('gmail') },
+  { label: 'Go to Team & activity', hint: 'Page', run: () => app.switchTab('audit') },
+  { label: 'Go to Settings', hint: 'Page', run: () => app.switchTab('profile') },
+  { label: 'Hire someone', hint: 'Action', adminOnly: true, run: () => app.openPipelineModal() },
+  { label: 'Sync all accounts', hint: 'Action', run: () => document.getElementById('btn-sync-all').click() },
+  { label: 'Switch light / dark mode', hint: 'Theme', run: () => document.getElementById('btn-theme-toggle').click() },
+  { label: 'Sign out', hint: 'Account', run: () => app.signOut() }
 ];
 
 function renderCommands(filter = '') {

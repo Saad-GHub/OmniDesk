@@ -1,12 +1,11 @@
 // The OmniDesk logo as a solid object. Its four loops are the four apps and the hexagon is
-// OmniDesk: scrolling brings one loop forward at a time, then locks them together again.
-import {
-  AmbientLight, Color, DirectionalLight, ExtrudeGeometry, Group, MathUtils, Mesh, MeshPhysicalMaterial, VSMShadowMap,
-  PerspectiveCamera, PlaneGeometry, PMREMGenerator, RoomEnvironment, Scene, ShadowMaterial, Shape, WebGLRenderer
-} from './vendor/three.js';
+// OmniDesk: scrolling brings one loop forward at a time as a frame for that step's card (page.js),
+// then locks them together again. Small envelopes, people, ticks and speech bubbles circle around it.
+import { ExtrudeGeometry, Group, MathUtils, Mesh, PerspectiveCamera, PlaneGeometry, ShadowMaterial, Shape } from './vendor/three.js';
+import { assemble, createRenderer, createScene, disc, keepSmooth, paint, plate, polygon, thin } from './solids.js';
+import { glide, reduced } from './glide.js';
 import { field } from './page.js';
 
-const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const canvas = document.getElementById('scene');
 
 // ---------------------------------------------------------------- shapes, in the logo's own pixels
@@ -36,27 +35,17 @@ const LOOP = [
 const CORE = [[785, 543], [630, 459], [477, 545], [477, 719], [630, 805], [785, 722], [730, 692], [630, 749], [530, 692], [530, 573], [630, 517], [730, 573]];
 const FACET = [[785, 543], [785, 722], [730, 692], [730, 573]];
 
-function start() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = VSMShadowMap; // the only type with a wide, soft edge
+// The small things around the logo, one kind for each app: [plates, shapes raised on top of them].
+const SMALL = [
+  [[plate(0.3, 0.2, 0.05)], [polygon([-0.27, 0.15], [-0.27, 0.085], [0, -0.135], [0.27, 0.085], [0.27, 0.15], [0, -0.07])]],
+  [[plate(0.21, 0.26, 0.07)], [disc(0, 0.08, 0.085), polygon([-0.13, -0.17], [0.13, -0.17], [0.11, -0.08], [0.05, -0.04], [-0.05, -0.04], [-0.11, -0.08])]],
+  [[plate(0.23, 0.23, 0.08)], [polygon([-0.14, 0.01], [-0.035, -0.095], [0.15, 0.09], [0.105, 0.135], [-0.035, -0.005], [-0.095, 0.055])]],
+  [[plate(0.29, 0.19, 0.12), polygon([-0.2, -0.1], [-0.2, -0.32], [0.02, -0.15])], [disc(-0.13, 0, 0.04), disc(0, 0, 0.04), disc(0.13, 0, 0.04)]]
+];
 
-  const scene = new Scene();
-  const pmrem = new PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environmentIntensity = 0.42;
+function start(renderer) {
+  const scene = createScene(renderer);
   const camera = new PerspectiveCamera(28, 1, 0.1, 60);
-
-  scene.add(new AmbientLight('#ffffff', 0.35));
-  const sun = new DirectionalLight('#ffffff', 2);
-  sun.position.set(-3, 4.5, 9);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.radius = 9;
-  sun.shadow.blurSamples = 16;
-  sun.shadow.bias = -0.0006;
-  Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 24 });
-  scene.add(sun);
 
   // The page itself is the wall behind the logo: it is invisible except for the shadow on it.
   const wall = new Mesh(new PlaneGeometry(40, 40), new ShadowMaterial({ color: '#0b3a52', opacity: 0.3 }));
@@ -65,7 +54,6 @@ function start() {
   scene.add(wall);
 
   const solid = { depth: 0.34, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.035, bevelOffset: -0.035, bevelSegments: 5, curveSegments: 20 };
-  const paint = color => new MeshPhysicalMaterial({ color: new Color(color), roughness: 0.34, metalness: 0.05, clearcoat: 0.9, clearcoatRoughness: 0.16 });
   function solidMesh(points, material, fx, fy) {
     const geometry = new ExtrudeGeometry(trace(points, fx, fy), solid);
     geometry.translate(0, 0, -solid.depth / 2);
@@ -91,22 +79,49 @@ function start() {
     return { holder, home, fx, fy, now: { x: home.x, y: home.y, z: 0, rx: 0, ry: 0, rz: 0, s: 1 } };
   });
 
+  // -------------------------------------------------------------- small things
+  const white = paint('#f7fbfd');
+  const dark = paint('#055f88');
+  const kinds = SMALL.map(([base, raised]) => [...base.map(s => [thin(s, 0.07, -0.035), white]), ...raised.map(s => [thin(s, 0.03, 0.045), dark])]);
+  const EACH = 6;
+  const crowd = new Group();
+  scene.add(crowd);
+  const small = Array.from({ length: SMALL.length * EACH }, (_, index) => {
+    const kind = index % SMALL.length;
+    const node = assemble(kinds[kind]);
+    crowd.add(node);
+    const chance = n => { const v = Math.sin(index * 127.1 + n * 311.7) * 43758.5; return v - Math.floor(v); };
+    return { node, kind, slot: Math.floor(index / SMALL.length), turn: (index / (SMALL.length * EACH)) * Math.PI * 2, a: chance(1), b: chance(2), c: chance(3), now: null };
+  });
+  /** Where a small thing wants to be at a step. `time` keeps it drifting. */
+  function smallPose({ kind, slot, turn, a, b, c }, step, time) {
+    if (step === 0 || step === 5) {
+      const angle = turn + time * (step ? 0.3 : 0.1);
+      const radius = 2.35 + a * 0.95;
+      return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius * 0.86 + Math.sin(time * 0.7 + b * 9) * 0.09, z: Math.sin(angle * 2 + b * 6) * 1.1, s: 0.75 + c * 0.75 };
+    }
+    if (kind === step - 1) {
+      const angle = (slot / EACH) * Math.PI * 2 + time * 0.16 + step;
+      return { x: Math.cos(angle) * 2.05, y: Math.sin(angle) * 1.95, z: 0.5 + Math.sin(angle + time * 0.5) * 0.7, s: 1.15 + c * 0.45 };
+    }
+    return { x: Math.cos(turn) * 12, y: Math.sin(turn) * 16 + Math.sign(Math.sin(turn)) * 4, z: -1.4, s: 0.5 }; // out of the picture
+  }
+
   // -------------------------------------------------------------- poses for each step
-  const whole = { rx: -0.32, ry: -0.5, coreSpin: 0 };
+  const FRAME = 3; // how far a loop grows to hold a card
+  const whole = { rx: -0.32, ry: -0.5, coreSpin: 0, coreSize: 1 };
   function loopPose(index, step) {
     const { home, fx, fy } = loops[index];
     if (step === 0 || step === 5) return { x: home.x, y: home.y, z: 0, rx: 0, ry: 0, rz: 0, s: 1 };
     const active = step - 1;
-    if (index === active) return { x: home.x * 0.25, y: home.y * 0.2, z: 1.75, rx: 0.25 * fy, ry: 0.55 * fx, rz: 0.12 * fx * fy, s: 1.3 };
-    // Loops already used wait locked in place; the ones still to come float further out.
-    return index < active
-      ? { x: home.x, y: home.y, z: -0.55, rx: 0, ry: 0, rz: 0, s: 1 }
-      : { x: home.x * 1.75, y: home.y * 1.7, z: -0.9, rx: 0.9 * fy, ry: -0.8 * fx, rz: 0.7 * fx, s: 0.9 };
+    if (index === active) return { x: 0, y: 0, z: 0.2, rx: 0, ry: 0, rz: 0, s: FRAME };
+    // The others fly out past the edge of the picture and wait there.
+    return { x: home.x * 3.1, y: home.y * 2.6, z: -1.6, rx: 0.9 * fy, ry: -0.8 * fx, rz: 0.7 * fx, s: 0.8 };
   }
   const groupPose = step => ({
-    0: whole, 5: { rx: 0, ry: 0, coreSpin: Math.PI * 2 },
-    1: { rx: -0.12, ry: 0.28, coreSpin: 0.6 }, 2: { rx: -0.1, ry: -0.35, coreSpin: 2.1 },
-    3: { rx: 0.2, ry: 0.3, coreSpin: 3.7 }, 4: { rx: 0.18, ry: -0.35, coreSpin: 5.2 }
+    0: whole, 5: { rx: 0, ry: 0, coreSpin: Math.PI * 2, coreSize: 1 },
+    1: { rx: -0.05, ry: 0.16, coreSpin: 1.5, coreSize: 0 }, 2: { rx: -0.05, ry: -0.16, coreSpin: 3, coreSize: 0 },
+    3: { rx: 0.06, ry: 0.16, coreSpin: 4, coreSize: 0 }, 4: { rx: 0.06, ry: -0.16, coreSpin: 5, coreSize: 0 }
   }[step]);
   const mix = (a, b, t) => Object.fromEntries(Object.keys(a).map(key => [key, MathUtils.lerp(a[key], b[key], t)]));
 
@@ -117,8 +132,9 @@ function start() {
   let narrow = false;
   let hidden = [];
   function measure() {
-    marks = sections.map(node => ({ step: Number(node.dataset.step), at: node.offsetTop + node.offsetHeight / 2 - innerHeight / 2 }));
-    hidden = covers.map(node => [node.offsetTop, node.offsetTop + node.offsetHeight]);
+    // A step holds from the moment its section fills the window until that section starts to leave.
+    marks = sections.map(node => ({ step: Number(node.dataset.step), from: node.offsetTop, until: node.offsetTop + node.offsetHeight - innerHeight }));
+    hidden = covers.filter(node => !node.classList.contains('foot')).map(node => [node.offsetTop, node.offsetTop + node.offsetHeight]);
     narrow = innerWidth <= 820;
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight;
@@ -131,21 +147,21 @@ function start() {
   }
   function currentStep() {
     for (let i = 0; i < marks.length - 1; i++) {
-      if (scrollY < marks[i + 1].at) {
-        const t = MathUtils.clamp((scrollY - marks[i].at) / (marks[i + 1].at - marks[i].at), 0, 1);
-        return { from: marks[i].step, to: marks[i + 1].step, t: MathUtils.smootherstep(t, 0.18, 0.82) };
+      if (glide.y < marks[i + 1].from) {
+        const t = MathUtils.clamp((glide.y - marks[i].until) / (marks[i + 1].from - marks[i].until), 0, 1);
+        return { from: marks[i].step, to: marks[i + 1].step, t: MathUtils.smootherstep(t, 0.05, 0.95) };
       }
     }
     return { from: 5, to: 5, t: 0 };
   }
-  const covered = () => hidden[0][0] <= scrollY && scrollY + innerHeight <= hidden[1][1];
+  const covered = () => hidden[0][0] <= scrollY && scrollY + innerHeight <= hidden.at(-1)[1];
 
   // -------------------------------------------------------------- drawing
   const pointer = { x: 0, y: 0 };
   addEventListener('pointermove', event => {
     if (event.pointerType === 'mouse') { pointer.x = event.clientX / innerWidth - 0.5; pointer.y = event.clientY / innerHeight - 0.5; }
   });
-  const pose = { rx: whole.rx, ry: whole.ry, coreSpin: 0, squeeze: 0 };
+  const pose = { rx: whole.rx, ry: whole.ry, coreSpin: 0, coreSize: 1, squeeze: 0 };
   let entrance = reduced.matches ? 1 : 0;
 
   function draw(time, dt) {
@@ -161,27 +177,46 @@ function start() {
     pose.ry = ease(pose.ry, group.ry + (pointer.x * 0.6 + Math.cos(time * 0.4) * 0.05) * sway, 6);
     pose.coreSpin = ease(pose.coreSpin, group.coreSpin, 6);
     pose.squeeze = ease(pose.squeeze, still ? 0 : field.pull, 9);
+    // On a phone the cards sit lower than the logo does on the first screen.
+    const drop = narrow ? (1 - group.coreSize) * -0.8 : 0;
+    logo.position.y = crowd.position.y = drop;
     logo.rotation.set(pose.rx, pose.ry + arrive * 2.2, 0);
     core.rotation.y = pose.coreSpin;
-    core.scale.setScalar(1 + pose.squeeze * 0.1);
+    pose.coreSize = ease(pose.coreSize, group.coreSize, 7);
+    core.scale.setScalar(Math.max(0.001, pose.coreSize) * (1 + pose.squeeze * 0.1));
 
     loops.forEach((loop, index) => {
       const goal = mix(loopPose(index, from), loopPose(index, to), t);
-      for (const key of Object.keys(goal)) loop.now[key] = ease(loop.now[key], goal[key], 7);
+      for (const key of Object.keys(goal)) loop.now[key] = ease(loop.now[key], goal[key], 10);
       const { x, y, z, rx, ry, rz, s } = loop.now;
       const spread = 1 + arrive * 3.2 - pose.squeeze * 0.09;
       loop.holder.position.set(x * spread, y * spread, z + arrive * (index % 2 ? 3 : -3));
       loop.holder.rotation.set(rx + arrive * 2 * loop.fy, ry, rz + arrive * 1.6 * loop.fx);
       loop.holder.scale.setScalar(s);
     });
+
+    // Near the download button the whole crowd closes in on the logo.
+    const reach = (narrow ? 0.78 : 1) * (1 - pose.squeeze * 0.22) * (1 + arrive * 2.5);
+    crowd.rotation.set(pose.rx * 0.6, pose.ry * 0.6 + arrive, 0);
+    for (const item of small) {
+      const goal = mix(smallPose(item, from, time), smallPose(item, to, time), t);
+      item.now ??= { ...goal };
+      for (const key of Object.keys(goal)) item.now[key] = ease(item.now[key], goal[key], 3.2 + item.a * 3);
+      item.node.position.set(item.now.x * reach, item.now.y * reach, item.now.z);
+      item.node.scale.setScalar(item.now.s);
+      item.node.rotation.set(Math.sin(time * 0.6 + item.b * 9) * 0.35, Math.sin(time * 0.45 + item.a * 9) * 0.55, Math.sin(time * 0.35 + item.c * 9) * 0.3);
+    }
     renderer.render(scene, camera);
   }
 
+  const guard = keepSmooth(renderer, measure);
   let last = performance.now();
   function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const real = (now - last) / 1000;
     last = now;
-    if (!covered()) draw(now / 1000, dt);
+    if (covered()) return;
+    guard(real);
+    draw(now / 1000, Math.min(0.05, real));
   }
   const drawOnce = () => { if (reduced.matches) draw(0, 0); };
   const setMode = () => { renderer.setAnimationLoop(reduced.matches ? null : frame); drawOnce(); };
@@ -195,10 +230,5 @@ function start() {
   setMode();
 }
 
-let renderer = null;
-try {
-  renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-} catch {
-  document.documentElement.classList.add('no-webgl');
-}
-if (renderer) start();
+const renderer = createRenderer(canvas);
+if (renderer) start(renderer);

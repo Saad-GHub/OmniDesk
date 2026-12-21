@@ -16,12 +16,19 @@ const filters = () => ({
   to: el('audit-to').value
 });
 
+const CATEGORY_LABEL = { auth: 'Sign-in', admin: 'Admin', pipeline: 'Hiring', oauth: 'Accounts', clickup: 'ClickUp', slack: 'Slack', gmail: 'Gmail', linkedin: 'LinkedIn', workspace: 'Workspace' };
+function logPill(item) {
+  const failed = /\bfailed\b/i.test(item.ActionTitle);
+  const label = CATEGORY_LABEL[item.Category] || String(item.Category);
+  return failed ? [`${label} failed`, 'pill-failed'] : [label, ''];
+}
+
 function logRow(item) {
   return h('div', { class: 'sub-row' },
     h('div', { class: 'sub-row-info' },
       h('strong', { text: `${item.ActionTitle} · ${item.Username || 'system'}` }),
       h('small', { text: [item.Details, item.CreatedAt && new Date(item.CreatedAt).toLocaleString()].filter(Boolean).join(' · ') })),
-    app.makePill(String(item.Category).toUpperCase(), 'pill-live'));
+    app.makePill(...logPill(item)));
 }
 
 async function loadLogs() {
