@@ -1,0 +1,204 @@
+// Hiring pipeline. `preview` only reads and says what would happen; `execute` builds the same
+// plan again and carries it out, so nothing runs that the preview did not list.
+const { apiJson, jsonBody, plainError } = require('./api');
+const { recordActivity } = require('./db');
+const { handle, requireAdmin } = require('./ipc');
+const { userAccounts, accessToken } = require('./accounts');
+const { findSlackUser } = require('./slack');
+
+const CLICKUP = 'https://api.clickup.com/api/v2';
+const SLACK = 'https://slack.com/api';
+const clean = (value, max) => String(value || '').trim().slice(0, max);
+const enc = value => encodeURIComponent(String(value));
+
+function readRequest(payload) {
+  const request = {
+    name: clean(payload.candidateName, 100),
+    email: clean(payload.candidateEmail, 254),
+    role: clean(payload.candidateRole, 100),
+    targetId: clean(payload.clickupTargetId, 100),
+    teamId: clean(payload.clickupTeamId, 60),
+    channelId: payload.addToSlack ? clean(payload.slackChannelId, 100) : '',
+    inviteToClickUp: payload.inviteToClickUp === true,
+    announce: payload.announceInSlack !== false,
+    checklist: (Array.isArray(payload.checklist) ? payload.checklist : []).map(item => clean(item, 200)).filter(Boolean).slice(0, 50)
+  };
+  if (!request.name) throw new Error('Candidate name is required.');
+  if (request.email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(request.email)) throw new Error('Candidate email is not valid.');
+  return request;
+}
+
+async function planClickUp(request, connected) {
+  const plan = { kind: 'skip', steps: [] };
+  const say = (kind, text) => plan.steps.push({ app: 'clickup', kind, text });
+  if (!connected) { say('skip', 'ClickUp is not connected, so nothing is changed there.'); return plan; }
+  if (!request.targetId.startsWith('cu-')) { say('skip', 'The chosen project exists only in OmniDesk, so ClickUp is not changed.'); return plan; }
+
+  const token = await accessToken('clickup');
+  const { teams = [] } = await apiJson(`${CLICKUP}/team`, token);
+  let teamId = request.teamId;
+  if (request.targetId.startsWith('cu-list-')) {
+    plan.kind = 'list';
+    plan.rawId = request.targetId.slice('cu-list-'.length);
+    plan.title = (await apiJson(`${CLICKUP}/list/${enc(plan.rawId)}`, token)).name;
+  } else {
+    plan.kind = 'task';
+    plan.rawId = request.targetId.slice(3);
+    const task = await apiJson(`${CLICKUP}/task/${enc(plan.rawId)}`, token);
+    plan.title = task.name;
+    teamId = task.team_id || teamId;
+  }
+
+  // The invite must go to the workspace that owns the project, never simply "the first one".
+  const team = teams.find(t => String(t.id) === String(teamId)) || (teams.length === 1 ? teams[0] : null);
+  const member = request.email && team?.members?.find(m => m.user?.email?.toLowerCase() === request.email.toLowerCase());
+  plan.team = team && { id: team.id, name: team.name };
+  plan.userId = member?.user?.id || null;
+  plan.canInvite = Boolean(team && request.email && !member);
+  plan.invite = plan.canInvite && request.inviteToClickUp;
+
+  if (plan.invite) say('invite', `Invite ${request.email} to the "${team.name}" ClickUp workspace (ClickUp sends them an email and it may use a paid seat).`);
+  if (plan.kind === 'list') say('do', `Create the task "Onboard ${request.name} (${request.role})" in "${plan.title}".`);
+  if (plan.userId) say('do', `Assign ${member.user.username || request.email} to ${plan.kind === 'list' ? 'that task' : `"${plan.title}"`}.`);
+  else if (!plan.invite) say('warn', request.email ? `${request.email} is not in ${team ? `"${team.name}"` : 'the ClickUp workspace'}, so the task stays unassigned.` : 'No email was given, so nobody can be assigned in ClickUp.');
+  if (plan.kind === 'task') say('do', `Add a comment about the hire to "${plan.title}".`);
+  if (request.checklist.length) say('do', `Add the onboarding checklist (${request.checklist.length} items) to the ClickUp task.`);
+  return plan;
+}
+
+async function planSlack(request, connected) {
+  const plan = { active: false, steps: [] };
+  const say = (kind, text) => plan.steps.push({ app: 'slack', kind, text });
+  if (!request.channelId) { say('skip', 'Slack is not part of this hire.'); return plan; }
+  if (!connected) { say('skip', 'Slack is not connected, so nothing is changed there.'); return plan; }
+  if (!request.channelId.startsWith('sl-')) { say('skip', 'The chosen channel exists only in OmniDesk, so Slack is not changed.'); return plan; }
+
+  const token = await accessToken('slack');
+  plan.active = true;
+  plan.rawId = request.channelId.slice(3);
+  const { channel } = await apiJson(`${SLACK}/conversations.info?channel=${enc(plan.rawId)}`, token);
+  plan.channelName = `#${channel.name}`;
+  plan.user = await findSlackUser(token, request);
+  if (plan.user) say('do', `Add ${plan.user.name} to ${plan.channelName}${plan.user.matchedBy === 'name' ? ' (matched by name, please check it is the right person)' : ''}.`);
+  else say('warn', `${request.email || request.name} is not in your Slack workspace yet. Invite them from Slack first; OmniDesk cannot add them to ${plan.channelName}.`);
+  if (request.announce) say('do', `Post a message about the hire in ${plan.channelName}.`);
+  return plan;
+}
+
+async function buildPlan(payload) {
+  const request = readRequest(payload);
+  const accounts = userAccounts();
+  const attempt = async (app, work) => {
+    try { return await work(); } catch (error) {
+      return { failed: true, steps: [{ app, kind: 'error', text: `Could not check ${app === 'clickup' ? 'ClickUp' : 'Slack'}: ${plainError(error.message)}` }] };
+    }
+  };
+  const [clickup, slack] = await Promise.all([
+    attempt('clickup', () => planClickUp(request, Boolean(accounts.clickup))),
+    attempt('slack', () => planSlack(request, Boolean(accounts.slack)))
+  ]);
+  return { request, clickup, slack };
+}
+
+handle('preview-hiring-pipeline', async payload => {
+  await requireAdmin();
+  const { clickup, slack } = await buildPlan(payload);
+  return { steps: [...clickup.steps, ...slack.steps], canInvite: Boolean(clickup.canInvite), clickupTeam: clickup.team?.name || '' };
+});
+
+async function runClickUp(request, plan, step) {
+  const token = await accessToken('clickup');
+  const result = { assigned: false, taskId: null };
+  let userId = plan.userId;
+  if (plan.invite) {
+    await step('clickup', `Invited ${request.email} to "${plan.team.name}"`, async () => {
+      const invited = await apiJson(`${CLICKUP}/team/${enc(plan.team.id)}/user`, token, jsonBody('POST', { email: request.email, admin: false }));
+      userId = invited?.user?.id || invited?.team?.members?.find(m => m.user?.email?.toLowerCase() === request.email.toLowerCase())?.user?.id || null;
+    });
+  }
+
+  if (plan.kind === 'list') {
+    await step('clickup', `Created the onboarding task in "${plan.title}"`, async () => {
+      const created = await apiJson(`${CLICKUP}/list/${enc(plan.rawId)}/task`, token, jsonBody('POST', {
+        name: `Onboard ${request.name} (${request.role})`,
+        description: `Hired via OmniDesk Pipeline. Candidate Email: ${request.email || 'N/A'}`,
+        assignees: userId ? [userId] : []
+      }));
+      result.taskId = created.id;
+      result.assigned = Boolean(userId);
+    });
+  } else {
+    result.taskId = plan.rawId;
+    if (userId) {
+      result.assigned = await step('clickup', `Assigned ${request.name} to "${plan.title}"`, () =>
+        apiJson(`${CLICKUP}/task/${enc(plan.rawId)}`, token, jsonBody('PUT', { assignees: { add: [userId] } })));
+    }
+    await step('clickup', `Commented on "${plan.title}"`, () =>
+      apiJson(`${CLICKUP}/task/${enc(plan.rawId)}/comment`, token, jsonBody('POST', {
+        comment_text: `OmniDesk Pipeline: Hired ${request.name} (${request.role})${request.email ? ` <${request.email}>` : ''}.`
+      })));
+  }
+
+  if (result.taskId && request.checklist.length) {
+    await step('clickup', `Added the onboarding checklist (${request.checklist.length} items)`, async () => {
+      const { checklist } = await apiJson(`${CLICKUP}/task/${enc(result.taskId)}/checklist`, token, jsonBody('POST', { name: `Onboarding: ${request.name}` }));
+      for (const name of request.checklist) await apiJson(`${CLICKUP}/checklist/${enc(checklist.id)}/checklist_item`, token, jsonBody('POST', { name }));
+    });
+  }
+  return result;
+}
+
+async function runSlack(request, plan, step) {
+  const token = await accessToken('slack');
+  let added = false;
+  if (plan.user) {
+    added = await step('slack', `Added ${plan.user.name} to ${plan.channelName}`, async () => {
+      try {
+        await apiJson(`${SLACK}/conversations.invite`, token, jsonBody('POST', { channel: plan.rawId, users: plan.user.id }));
+      } catch (error) {
+        if (error.message !== 'already_in_channel') throw error;
+      }
+    });
+  }
+  if (request.announce) {
+    await step('slack', `Posted the news in ${plan.channelName}`, () => apiJson(`${SLACK}/chat.postMessage`, token, jsonBody('POST', {
+      channel: plan.rawId,
+      text: `OmniDesk Pipeline: *${request.name}* (${request.role}) was hired and linked to this project.`
+    })));
+  }
+  return { added };
+}
+
+handle('execute-hiring-pipeline', async payload => {
+  await requireAdmin();
+  const { request, clickup, slack } = await buildPlan(payload);
+  const results = [];
+  /** Runs one step, records how it went, and lets the remaining steps continue. */
+  const step = async (app, text, work) => {
+    try {
+      await work();
+      results.push({ app, ok: true, text });
+      return true;
+    } catch (error) {
+      results.push({ app, ok: false, text: `Not done: ${text}. ${plainError(error.message)}` });
+      return false;
+    }
+  };
+
+  let clickupResult = { assigned: false, taskId: null };
+  let slackResult = { added: false };
+  if (clickup.failed) results.push({ app: 'clickup', ok: false, text: clickup.steps[0].text });
+  else if (clickup.kind !== 'skip') clickupResult = await runClickUp(request, clickup, step);
+  if (slack.failed) results.push({ app: 'slack', ok: false, text: slack.steps[0].text });
+  else if (slack.active) slackResult = await runSlack(request, slack, step);
+
+  const failed = results.filter(r => !r.ok).length;
+  await recordActivity('pipeline', `Hired ${request.name}`, `${request.role} · ${results.length - failed} steps done${failed ? `, ${failed} failed` : ''}`);
+  return {
+    steps: results,
+    notDone: [...(clickup.steps || []), ...(slack.steps || [])].filter(s => s.kind === 'warn').map(s => s.text),
+    clickupAssigned: clickupResult.assigned,
+    clickupTaskId: clickupResult.taskId ? `cu-${clickupResult.taskId}` : null,
+    slackAdded: slackResult.added
+  };
+});

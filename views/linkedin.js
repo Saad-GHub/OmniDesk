@@ -2,16 +2,8 @@ omniDefine('linkedin', function (module, require) {
 // LinkedIn page: candidate Kanban, open roles, LinkedIn inbox & alerts.
 // Data comes from LinkedIn notification emails in Gmail (handler: gmail-linkedin-feed),
 // plus candidates and roles the user adds by hand.
-const { friendlyError, h, icon, avatar, timeAgo, toast, openExternal, gmailUrl, empty, dropZone, draggable, setActivePill } = require('./shared');
-
-const STAGES = [
-  { id: 'new', label: 'New', icon: 'inbox' },
-  { id: 'shortlisted', label: 'Shortlisted', icon: 'star' },
-  { id: 'interview', label: 'Interview', icon: 'calendar-clock' },
-  { id: 'offer', label: 'Offer', icon: 'file-signature' },
-  { id: 'hired', label: 'Hired', icon: 'party-popper' },
-  { id: 'rejected', label: 'Rejected', icon: 'circle-x' }
-];
+const { friendlyError, h, icon, avatar, timeAgo, toast, openExternal, empty, dropZone, draggable, setActivePill } = require('./shared');
+const { STAGES, openCandidate, hire, fmtTime } = require('./candidate');
 
 const ALERT_META = {
   invitation: { icon: 'user-plus', label: 'Invitation', url: 'https://www.linkedin.com/mynetwork/invitation-manager/' },
@@ -24,7 +16,6 @@ const ALERT_META = {
 let jobFilter = 'all';
 let alertKind = 'all';
 let syncing = false;
-let editingId = null;
 
 const omni = () => window.omni;
 const ws = () => window.omni.workspace;
@@ -39,10 +30,6 @@ function ensureLists() {
 
 function slug(text) {
   return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-}
-
-function findJob(id) {
-  return ws().linkedinJobs.find(j => j.id === id);
 }
 
 function ensureJob(title) {
@@ -61,11 +48,6 @@ function projectLabel(id) {
   if (proj) return proj.name;
   const task = (w.clickupTasks || []).find(t => t.id === id);
   return task ? `${task.project} — ${task.title}` : '';
-}
-
-function fmtTime(value) {
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
 // ---------------------------------------------------------------- sync
@@ -154,21 +136,9 @@ function moveCandidate(id, stage) {
   omni().renderAll();
 }
 
-function hire(candidate) {
-  if (omni().role !== 'Admin') {
-    toast('Only admins can run the hiring pipeline.', 'error');
-    return;
-  }
-  const job = findJob(candidate.jobId);
-  document.getElementById('candidate-modal').hidden = true;
-  omni().openPipelineModal({
-    name: candidate.name,
-    email: candidate.email,
-    role: candidate.jobTitle || job?.title || '',
-    taskId: job?.defaultProjectId || '',
-    source: { type: 'candidate', candidateId: candidate.id }
-  });
-}
+const nextInterview = c => (c.interviews || [])
+  .filter(i => i.status === 'scheduled' && new Date(i.startsAt) > new Date())
+  .map(i => i.startsAt).sort()[0];
 
 function candidateCard(c) {
   const card = h('article', { class: 'kanban-card', on: { click: () => openCandidate(c.id) } },
@@ -181,7 +151,10 @@ function candidateCard(c) {
     ),
     h('div', { class: 'kanban-card-meta' },
       h('span', { class: 'meta-chip' }, icon(c.source === 'linkedin-email' ? 'mail' : 'user-round-pen', 'mini-icon'), c.source === 'linkedin-email' ? 'LinkedIn email' : 'Added manually'),
-      c.notes ? h('span', { class: 'meta-chip', title: 'Has notes' }, icon('notebook-pen', 'mini-icon')) : null,
+      c.rating ? h('span', { class: 'meta-chip', title: `Rated ${c.rating} out of 5` }, icon('star', 'mini-icon'), String(c.rating)) : null,
+      c.notes || c.noteLog?.length ? h('span', { class: 'meta-chip', title: 'Has notes' }, icon('notebook-pen', 'mini-icon')) : null,
+      c.resume ? h('span', { class: 'meta-chip', title: 'Has a resume' }, icon('paperclip', 'mini-icon')) : null,
+      nextInterview(c) ? h('span', { class: 'meta-chip', title: 'Next interview' }, icon('calendar-clock', 'mini-icon'), fmtTime(nextInterview(c))) : null,
       h('span', { class: 'meta-time', text: timeAgo(c.receivedAt || c.createdAt) })
     ),
     c.stage === 'hired' && c.hiredFor ? h('div', { class: 'kanban-card-foot' }, icon('check-circle-2', 'mini-icon'), `Onboarded to ${c.hiredFor}`) : null
@@ -277,83 +250,6 @@ function renderAlerts() {
   }));
 }
 
-// ---------------------------------------------------------------- candidate modal
-function fillJobSelect(select, selected) {
-  const jobs = ws().linkedinJobs;
-  select.replaceChildren(h('option', { value: '', text: 'No job' }), ...jobs.map(j => h('option', { value: j.id, text: j.title })));
-  select.value = selected || '';
-}
-
-function openCandidate(id, prefill = {}) {
-  ensureLists();
-  const c = id ? ws().candidates.find(x => x.id === id) : null;
-  editingId = c?.id || null;
-  document.getElementById('cand-modal-title').textContent = c ? c.name : 'Add candidate';
-  document.getElementById('cand-name').value = c?.name || prefill.name || '';
-  document.getElementById('cand-email').value = c?.email || prefill.email || '';
-  document.getElementById('cand-profile').value = c?.profileUrl || '';
-  document.getElementById('cand-notes').value = c?.notes || prefill.notes || '';
-  fillJobSelect(document.getElementById('cand-job'), c?.jobId || prefill.jobId || (jobFilter !== 'all' ? jobFilter : ''));
-  const stage = document.getElementById('cand-stage');
-  stage.replaceChildren(...STAGES.filter(s => s.id !== 'hired' || c?.stage === 'hired').map(s => h('option', { value: s.id, text: s.label })));
-  stage.value = c?.stage || 'new';
-
-  const source = document.getElementById('cand-source');
-  const threadId = c?.threadId || prefill.threadId;
-  source.hidden = !(c?.snippet || prefill.snippet);
-  if (!source.hidden) {
-    document.getElementById('cand-source-subject').textContent = c?.subject || prefill.subject || 'LinkedIn email';
-    document.getElementById('cand-source-snippet').textContent = c?.snippet || prefill.snippet || '';
-    document.getElementById('cand-source-date').textContent = fmtTime(c?.receivedAt || prefill.receivedAt);
-    document.getElementById('cand-open-email').onclick = () => threadId && openExternal(gmailUrl(threadId));
-  }
-  document.getElementById('cand-delete').hidden = !c;
-  document.getElementById('cand-hire').hidden = !c || c.stage === 'hired' || omni().role !== 'Admin';
-  document.getElementById('candidate-modal').hidden = false;
-  document.getElementById('cand-name').focus();
-}
-
-function saveCandidate(e) {
-  e.preventDefault();
-  const name = document.getElementById('cand-name').value.trim();
-  if (!name) return;
-  const jobId = document.getElementById('cand-job').value;
-  const job = findJob(jobId);
-  const data = {
-    name,
-    email: document.getElementById('cand-email').value.trim(),
-    profileUrl: document.getElementById('cand-profile').value.trim(),
-    notes: document.getElementById('cand-notes').value.trim(),
-    jobId: job?.id || '',
-    jobTitle: job?.title || '',
-    stage: document.getElementById('cand-stage').value || 'new',
-    updatedAt: new Date().toISOString()
-  };
-  if (editingId) {
-    Object.assign(ws().candidates.find(c => c.id === editingId) || {}, data);
-  } else {
-    ws().candidates.unshift({ id: `cand-${Date.now().toString(36)}`, source: 'manual', createdAt: new Date().toISOString(), ...data });
-    omni().addNotification('linkedin', `Candidate added: ${name}`, data.jobTitle || 'No job');
-  }
-  document.getElementById('candidate-modal').hidden = true;
-  omni().saveWorkspace();
-  omni().renderAll();
-}
-
-async function deleteCandidate() {
-  if (!editingId) return;
-  const id = editingId;
-  const c = ws().candidates.find(x => x.id === id);
-  if (!c || !window.confirm(`Remove ${c.name} from the pipeline?`)) return;
-  document.getElementById('candidate-modal').hidden = true;
-  // Fold the card away first, then let the column close the gap on re-render.
-  const card = document.querySelector(`.kanban-card[data-drag-id="${CSS.escape(id)}"]`);
-  await window.omniMotion?.collapseOut(card);
-  ws().candidates = ws().candidates.filter(x => x.id !== id);
-  omni().saveWorkspace();
-  omni().renderAll();
-}
-
 // ---------------------------------------------------------------- job modal
 function openJobModal() {
   const select = document.getElementById('job-project');
@@ -385,7 +281,7 @@ function saveJob(e) {
 // ---------------------------------------------------------------- lifecycle
 function bind() {
   document.getElementById('btn-li-sync-feed')?.addEventListener('click', () => syncFeed(true));
-  document.getElementById('btn-li-add-candidate')?.addEventListener('click', () => openCandidate(null));
+  document.getElementById('btn-li-add-candidate')?.addEventListener('click', () => openCandidate(null, { jobId: jobFilter !== 'all' ? jobFilter : '' }));
   document.getElementById('btn-li-new-job')?.addEventListener('click', openJobModal);
   document.getElementById('li-job-filter')?.addEventListener('change', e => { jobFilter = e.target.value; renderKanban(); });
   document.getElementById('li-alert-filters')?.addEventListener('click', e => {
@@ -394,12 +290,6 @@ function bind() {
     alertKind = btn.dataset.kind;
     setActivePill(e.currentTarget, btn);
     renderAlerts();
-  });
-  document.getElementById('candidate-form')?.addEventListener('submit', saveCandidate);
-  document.getElementById('cand-delete')?.addEventListener('click', deleteCandidate);
-  document.getElementById('cand-hire')?.addEventListener('click', () => {
-    const c = ws().candidates.find(x => x.id === editingId);
-    if (c) hire(c);
   });
   document.getElementById('job-form')?.addEventListener('submit', saveJob);
 }
@@ -412,10 +302,5 @@ function render() {
   renderAlerts();
 }
 
-function onReady() {
-  syncFeed(false);
-  setInterval(() => syncFeed(false), 5 * 60 * 1000);
-}
-
-module.exports = { bind, render, onReady, onSyncAll: () => syncFeed(false), openCandidate, STAGES };
+module.exports = { bind, render, onSyncAll: () => syncFeed(false) };
 });

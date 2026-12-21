@@ -3,19 +3,21 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 const INVOKE_CHANNELS = new Set([
-  'change-password', 'logout-user',
-  'connect-account', 'get-connected-accounts', 'disconnect-account',
-  'sync-gmail', 'sync-clickup', 'sync-slack',
-  'get-activity-logs', 'log-activity', 'get-team-users',
+  'change-password', 'logout-user', 'get-security-status', 'create-recovery-code',
+  'two-step-start', 'two-step-enable', 'two-step-disable',
+  'get-team-users', 'admin-set-role', 'admin-set-active', 'admin-reset-password',
+  'get-activity-logs', 'export-activity-csv', 'log-activity',
+  'connect-account', 'get-connected-accounts', 'refresh-account-profiles', 'disconnect-account',
   'get-workspace-state', 'save-workspace-state',
-  'execute-hiring-pipeline', 'update-clickup-task',
-  'gmail-list', 'gmail-linkedin-feed',
-  'slack-channel-history', 'slack-post-message',
-  'clickup-set-task-status', 'clickup-task-comments',
-  'open-external'
+  'sync-gmail', 'gmail-list', 'gmail-linkedin-feed', 'gmail-read', 'gmail-compose',
+  'sync-clickup', 'clickup-create-task', 'update-clickup-task', 'clickup-set-task-status', 'clickup-task-comments',
+  'sync-slack', 'slack-channel-history', 'slack-post-message', 'slack-create-channel',
+  'preview-hiring-pipeline', 'execute-hiring-pipeline',
+  'resume-attach', 'resume-open', 'resume-remove', 'open-external',
+  'get-update-status', 'check-for-updates', 'install-update'
 ]);
-const SEND_CHANNELS = new Set(['attempt-login', 'attempt-signup']);
-const RECEIVE_CHANNELS = new Set(['login-response', 'signup-response']);
+const SEND_CHANNELS = new Set(['attempt-login', 'attempt-signup', 'attempt-reset']);
+const RECEIVE_CHANNELS = new Set(['login-response', 'signup-response', 'reset-response', 'update-status']);
 
 contextBridge.exposeInMainWorld('omniIpc', {
   invoke(channel, payload) {

@@ -27,6 +27,7 @@ Start with Google/Gmail. The desktop OAuth flow uses the system browser and a te
    - `email`
    - `profile`
    - `https://www.googleapis.com/auth/gmail.readonly`
+   - `https://www.googleapis.com/auth/gmail.compose` (replies and drafts)
 7. Under **Clients**, create an OAuth client with application type **Desktop app**. Copy its **Client ID**. The Google client secret is optional for this desktop flow.
 8. In OmniDesk's project folder, copy `.env.example` to `.env` and set:
 
@@ -37,10 +38,12 @@ Start with Google/Gmail. The desktop OAuth flow uses the system browser and a te
 
    Leave the other provider entries blank until you configure those providers. Keep `.env` private; it is ignored by Git.
 9. Close and reopen OmniDesk so it loads the updated configuration.
-10. Sign in to your local OmniDesk account, open **Profile → Connected Accounts**, click **Connect** beside Gmail, choose the Google account, and approve the requested read-only Gmail access.
-11. Return to OmniDesk. It should show the Gmail account and recent inbox items. **Sync now** refreshes immediately; otherwise the inbox is checked about once per minute while the app is open.
+10. Sign in to your local OmniDesk account, open **Profile → Connected Accounts**, click **Connect** beside Gmail, choose the Google account, and approve the requested Gmail access. Tick every box: without the second one, reading works but sending does not.
+11. Return to OmniDesk. It should show the Gmail account and recent inbox items. It then refreshes by itself; set how often in **Profile → Connected Accounts → Automatic sync**.
 
-Google classifies `gmail.readonly` as a restricted scope. A testing app can show an unverified-app warning, and Google says test-user authorizations for apps requesting scopes beyond basic profile/email can expire after seven days. Add yourself as a test user and reconnect if the test authorization expires. Public use requires Google's applicable verification. See [Gmail scope classifications](https://developers.google.com/workspace/gmail/api/auth/scopes) and [test audience behavior](https://support.google.com/cloud/answer/15549945?hl=en).
+If Gmail was connected before replies were added, disconnect it and connect it again so Google asks for the new permission.
+
+Google classifies both Gmail scopes as restricted. A testing app can show an unverified-app warning, and Google says test-user authorizations for apps requesting scopes beyond basic profile/email can expire after seven days. Add yourself as a test user and reconnect if the test authorization expires. Public use requires Google's applicable verification. See [Gmail scope classifications](https://developers.google.com/workspace/gmail/api/auth/scopes) and [test audience behavior](https://support.google.com/cloud/answer/15549945?hl=en).
 
 ## B. Set up Slack (OAuth v2 + PKCE)
 
@@ -56,14 +59,24 @@ OmniDesk uses Slack's standard **OAuth v2** flow (`https://slack.com/oauth/v2/au
 
 4. Under **User Token Scopes**, add:
    - `users:read` and `users:read.email` — required; OmniDesk requests these and reads your profile with `users.info`.
-   - `channels:read` (and `groups:read` for private channels) — optional; needed for live channel listing in the Slack tab.
-   - `channels:write.invites` / `groups:write.invites` — optional; only if you want the hiring pipeline to invite people to channels.
+   - `channels:read`, `groups:read` — list public and private channels and who is in them.
+   - `channels:history`, `groups:history` — read messages in the Slack tab.
+   - `chat:write` — send messages and post hiring news.
+   - `channels:write`, `groups:write` — create channels and add people to them.
+
+   Only the first line is required. For the others you use, list the same names in `.env`:
+
+   ```env
+   SLACK_EXTRA_USER_SCOPES=channels:read,groups:read,channels:history,groups:history,chat:write,channels:write,groups:write
+   ```
 
    Leave **Bot Token Scopes** empty. OmniDesk sends the scopes as a comma-separated `user_scope` parameter.
 5. Copy the app's **Client ID** from **Basic Information** into `SLACK_CLIENT_ID` in `.env`. `SLACK_CLIENT_SECRET` is optional for this PKCE flow.
 6. Restart OmniDesk, click **Connect** beside Slack, approve in your normal browser, then return to OmniDesk.
 
-If you add scopes later, disconnect and reconnect Slack in OmniDesk so the new token carries them. A `state` mismatch usually means two OmniDesk windows are running and fighting over port `43821`; close the extra one. Treat `main.js` as the source of truth if this guide and the code ever disagree.
+If you add scopes later, disconnect and reconnect Slack in OmniDesk so the new token carries them. A `state` mismatch usually means two OmniDesk windows are running and fighting over port `43821`; close the extra one.
+
+`SLACK_REDIRECT_URI` in `.env` must be exactly the address registered in step 3. An `http://localhost:<port>/…` address signs in through your normal browser; an `https://…` address (some Slack apps refuse plain http) signs in through a window inside OmniDesk instead.
 
 ## C. Set up LinkedIn sign-in
 
@@ -115,18 +128,22 @@ DB_PASSWORD=
 
 Use real app IDs/secrets from your provider developer consoles. Never commit `.env`, paste app secrets into source control, or enter a personal account password into this file. `.env.example` is only a blank template.
 
+## Where `.env` goes
+
+When you run OmniDesk with `npm start`, `.env` is in the project folder. For the installed app, put it at `%APPDATA%\OmniDesk\.env`. Restart OmniDesk after changing it.
+
 ## If sign-in fails
 
 - **“App sign-in is not configured”**: put the missing *OmniDesk app* ID (and for LinkedIn/ClickUp, secret) in `.env`, save it, then restart the app. Slack uses PKCE and needs only its client ID.
 - **SQL Server login fails at startup**: set `DB_SERVER`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env` (see `.env.example`).
-- **`redirect_uri_mismatch` / invalid redirect**: make the provider console's redirect URI exactly match `http://localhost:43821/omnidesk/oauth/callback` for Slack and `https://localhost/omnidesk/oauth/callback` for LinkedIn and ClickUp. Google uses a Desktop client and the app's dynamic `127.0.0.1` callback instead.
+- **`redirect_uri_mismatch` / invalid redirect**: make the provider console's redirect URI exactly match `SLACK_REDIRECT_URI` for Slack and `https://localhost/omnidesk/oauth/callback` for LinkedIn and ClickUp. Google uses a Desktop client and the app's dynamic `127.0.0.1` callback instead.
 - **Google “access blocked” or unverified warning**: confirm your Google account is listed as a test user and that Gmail API is enabled. `gmail.readonly` is a restricted scope, so a test warning is expected before app verification.
 - **Google permission expires**: in Testing, reconnect the test account when the authorization expires (Google documents a seven-day expiration for test-user authorizations using non-basic scopes).
 - **No internet**: provider sign-in and live account data cannot work offline. Use mock data for an offline presentation.
 
 ## Security and demo limits
 
-- OmniDesk requests Gmail **read-only** access. It shows only a small set of recent inbox message metadata/snippets; it does not send or delete email.
+- OmniDesk reads recent Gmail messages and sends an email or saves a draft only when you press the button. It never deletes email.
 - LinkedIn shows account identity only. Slack shows your identity and, with the optional scopes above, workspace members and channels. ClickUp syncs workspaces, lists and tasks.
 - Do not ship an Electron installer with provider client secrets embedded in it. Slack's PKCE desktop flow does not use its client secret. For a public/team production release, put secret-bearing OAuth exchanges behind a backend. For a private class demo, keep any required app credentials in your local ignored `.env` file.
 - Removing an integration from OmniDesk clears its saved local token. Also revoke OmniDesk from the provider's account/app security page if you want to cancel the provider-side grant.

@@ -1,6 +1,7 @@
 omniDefine('overview', function (module, require) {
 // Home page additions: "Needs your attention" feed and the hiring-pipeline stage bar.
 const { h, icon, brand, timeAgo } = require('./shared');
+const { upcomingInterviews, fmtTime } = require('./candidate');
 
 const ws = () => window.omni.workspace;
 
@@ -8,6 +9,12 @@ function attentionItems() {
   const w = ws();
   const omni = window.omni;
   const items = [];
+
+  const tomorrow = Date.now() + 24 * 3600 * 1000;
+  upcomingInterviews().filter(({ interview }) => new Date(interview.startsAt) < tomorrow).slice(0, 3).forEach(({ candidate, interview }) => items.push({
+    app: 'linkedin', title: `Interview: ${candidate.name}`, sub: `${fmtTime(interview.startsAt)} · ${interview.kind}`,
+    action: 'Open', run: () => window.omniViews.openCandidate(candidate.id)
+  }));
 
   (w.candidates || []).filter(c => (c.stage || 'new') === 'new').slice(0, 4).forEach(c => items.push({
     app: 'linkedin', title: `Review applicant: ${c.name}`, sub: `${c.jobTitle || 'No job'} · ${timeAgo(c.receivedAt || c.createdAt)}`,

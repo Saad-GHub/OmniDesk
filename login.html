@@ -122,7 +122,11 @@
     .field-hint.bad { color: var(--danger); }
 
     /* Hide signup form initially */
-    #signup-form { display: none; }
+    #signup-form, #reset-form, #recovery-panel { display: none; }
+    .field[hidden] { display: none; }
+    .link-btn { display: block; width: 100%; margin: 10px 0 0; padding: 6px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 13px; text-align: center; cursor: pointer; }
+    .link-btn:hover { color: var(--text); text-decoration: underline; }
+    .recovery-code { display: block; margin: 6px 0; padding: 16px; border: 1px dashed var(--stroke-strong); border-radius: 12px; background: var(--panel-hover); color: var(--text); font-family: 'Geist Mono Variable', monospace; font-size: 19px; letter-spacing: .06em; text-align: center; user-select: all; }
 
     @media (max-width: 960px) {
       body { grid-template-columns: 1fr; }
@@ -196,9 +200,25 @@
             <button type="button" class="peek-btn" data-peek="login-password" aria-label="Show password"><i data-lucide="eye"></i></button>
           </div>
         </label>
+        <label class="field" id="login-newpass-field" hidden>
+          <span>New password</span>
+          <div class="input-wrap">
+            <i data-lucide="key-round"></i>
+            <input type="password" id="login-newpass" placeholder="Choose a new password" autocomplete="new-password">
+            <button type="button" class="peek-btn" data-peek="login-newpass" aria-label="Show password"><i data-lucide="eye"></i></button>
+          </div>
+        </label>
+        <label class="field" id="login-code-field" hidden>
+          <span>Two-step code</span>
+          <div class="input-wrap">
+            <i data-lucide="smartphone"></i>
+            <input type="text" id="login-code" placeholder="6-digit code or recovery code" autocomplete="off">
+          </div>
+        </label>
         <label class="remember-row"><input type="checkbox" id="login-remember"> <span>Keep me signed in on this PC</span></label>
         <button class="btn-primary" id="btn-login">Secure Login</button>
         <div class="error-msg" id="login-error"><i data-lucide="circle-alert"></i><span id="login-error-text">Invalid credentials. Please try again.</span></div>
+        <button type="button" class="link-btn" id="show-reset">Forgot password?</button>
         <div class="auth-divider">New to OmniDesk?</div>
         <p class="toggle-link" id="show-signup">New team member? <b>Create an account</b></p>
       </div>
@@ -226,9 +246,48 @@
         </label>
         <button class="btn-primary" id="btn-signup">Register Account</button>
         <div class="error-msg" id="signup-error"><i data-lucide="circle-alert"></i><span id="signup-error-text">Registration failed. Username may exist.</span></div>
-        <div class="success-msg" id="signup-success"><i data-lucide="circle-check"></i><span id="signup-success-text">Account created! You can now log in.</span></div>
         <div class="auth-divider">Already a member?</div>
         <p class="toggle-link" id="show-login"><b>Back to Login</b></p>
+      </div>
+
+      <!-- RESET PASSWORD FORM -->
+      <div id="reset-form">
+        <h2>Reset your password</h2>
+        <p class="auth-sub">Use the recovery code you saved when you created your account. No code? Ask an admin to reset your password.</p>
+        <label class="field">
+          <span>Username</span>
+          <div class="input-wrap">
+            <i data-lucide="user-round"></i>
+            <input type="text" id="reset-username" placeholder="Enter your username" autocomplete="off">
+          </div>
+        </label>
+        <label class="field">
+          <span>Recovery code</span>
+          <div class="input-wrap">
+            <i data-lucide="life-buoy"></i>
+            <input type="text" id="reset-code" placeholder="ABCD-EFGH-IJKL-MNOP" autocomplete="off">
+          </div>
+        </label>
+        <label class="field">
+          <span>New password</span>
+          <div class="input-wrap">
+            <i data-lucide="key-round"></i>
+            <input type="password" id="reset-password" placeholder="Choose a new password" autocomplete="new-password">
+            <button type="button" class="peek-btn" data-peek="reset-password" aria-label="Show password"><i data-lucide="eye"></i></button>
+          </div>
+        </label>
+        <button class="btn-primary" id="btn-reset">Reset Password</button>
+        <div class="error-msg" id="reset-error"><i data-lucide="circle-alert"></i><span id="reset-error-text"></span></div>
+        <button type="button" class="link-btn" id="reset-back">Back to Login</button>
+      </div>
+
+      <!-- RECOVERY CODE (shown once) -->
+      <div id="recovery-panel">
+        <h2 id="recovery-title">Save your recovery code</h2>
+        <p class="auth-sub">This code resets your password if you forget it, and gets you in if you lose your phone. It is shown only once, so write it down or save it somewhere safe.</p>
+        <code class="recovery-code" id="recovery-code"></code>
+        <button type="button" class="link-btn" id="recovery-copy">Copy code</button>
+        <button class="btn-primary" id="recovery-done">I have saved it, go to login</button>
       </div>
 
       <div class="auth-foot"><i data-lucide="shield-check"></i> Local workspace access · Devcubix</div>

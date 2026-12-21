@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OmniDesk for Windows</title>
+  <meta name="description" content="OmniDesk puts Gmail, LinkedIn, ClickUp and Slack in one Windows app, so hiring someone and getting them started happens in one place.">
+  <meta name="theme-color" content="#e6ecef">
+  <meta property="og:title" content="OmniDesk for Windows">
+  <meta property="og:description" content="Hire someone and get them started, from one desk.">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip" href="#install">Skip to the download</a>
+
+  <!-- The logo in 3D (scene.js). logo.svg stands in for it when WebGL is not available. -->
+  <div class="stage" aria-hidden="true">
+    <canvas id="scene"></canvas>
+    <img class="stage-fallback" src="logo.svg" alt="" width="640" height="640">
+  </div>
+
+  <header class="top">
+    <a class="wordmark" href="#start">OmniDesk</a>
+    <a class="quiet-link" href="https://github.com/Saad-GHub/OmniDesk">Source on GitHub</a>
+  </header>
+
+  <main>
+    <section class="scene-step hero" id="start" data-step="0">
+      <div class="copy">
+        <h1>Hire someone and get them started, from one desk.</h1>
+        <p>OmniDesk is a Windows app that joins your Gmail, LinkedIn, ClickUp and Slack.</p>
+        <a class="magnet" href="https://github.com/Saad-GHub/OmniDesk/releases/latest" data-magnet>
+          <span class="magnet-face"><span class="magnet-label">Download for Windows</span></span>
+        </a>
+        <p class="fine">Opens the latest release on GitHub. Take <b>OmniDesk-Setup.exe</b>.</p>
+      </div>
+    </section>
+
+    <section class="scene-step" data-step="1">
+      <div class="copy">
+        <h2><small>Gmail</small>An application lands in your inbox.</h2>
+        <p>Read it in OmniDesk, answer it there, and turn the sender into a candidate with one click.</p>
+      </div>
+    </section>
+
+    <section class="scene-step" data-step="2">
+      <div class="copy">
+        <h2><small>LinkedIn</small>Every applicant gets a place on the board.</h2>
+        <p>Job alerts that LinkedIn emails you fill it in. Add ratings, notes, a resume and interview times as you go.</p>
+      </div>
+    </section>
+
+    <section class="scene-step" data-step="3">
+      <div class="copy">
+        <h2><small>ClickUp</small>Their first task is waiting for them.</h2>
+        <p>OmniDesk creates it in the list you choose, with your onboarding checklist attached.</p>
+      </div>
+    </section>
+
+    <section class="scene-step" data-step="4">
+      <div class="copy">
+        <h2><small>Slack</small>The team hears about it.</h2>
+        <p>If the new hire is already in your Slack, they join the right channel, and a message tells everyone who has arrived.</p>
+      </div>
+    </section>
+
+    <section class="solid shots" aria-labelledby="shots-title">
+      <div class="shots-head">
+        <h2 id="shots-title">You see every step before it runs.</h2>
+        <p>Press hire and OmniDesk lists exactly what it will do in ClickUp and Slack. Nothing is sent until you agree.</p>
+      </div>
+      <figure class="tilt" data-tilt>
+        <img src="img/plan.webp" width="1600" height="900" loading="lazy" alt="The Hire and Onboard window listing each step it will take in ClickUp and Slack, with a button to run them.">
+      </figure>
+      <figure class="tilt" data-tilt>
+        <img src="img/home.webp" width="1600" height="900" loading="lazy" alt="The OmniDesk home screen with the hiring pipeline, connected accounts and items that need attention.">
+        <figcaption>Both screens show sample data.</figcaption>
+      </figure>
+    </section>
+
+    <section class="solid needs" id="install" aria-labelledby="needs-title">
+      <h2 id="needs-title">Before you install</h2>
+      <dl>
+        <div><dt>Windows 10 or 11</dt><dd>64-bit. There is no Mac, phone or browser version.</dd></div>
+        <div><dt>Microsoft SQL Server</dt><dd>OmniDesk keeps its users and candidates in your own database. The free Express edition is enough.</dd></div>
+        <div><dt>Your own app keys</dt><dd>Gmail, LinkedIn, ClickUp and Slack each need a key from their developer page. The <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/OAUTH_SETUP_GUIDE.md">setup guide</a> covers all four, and you can add only the ones you use.</dd></div>
+        <div><dt>A Windows warning</dt><dd>The installer is not signed, so SmartScreen says the publisher is unknown. The full source code is public if you want to check it first.</dd></div>
+      </dl>
+    </section>
+
+    <section class="scene-step last" data-step="5">
+      <div class="copy">
+        <h2>Four apps, one desk.</h2>
+        <a class="magnet" href="https://github.com/Saad-GHub/OmniDesk/releases/latest" data-magnet>
+          <span class="magnet-face"><span class="magnet-label">Download for Windows</span></span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="solid foot">
+    <p>OmniDesk is a student project by Devcubix. It is not affiliated with Google, LinkedIn, ClickUp or Slack.</p>
+  </footer>
+
+  <script type="module" src="page.js"></script>
+  <script type="module" src="scene.js"></script>
+</body>
+</html>

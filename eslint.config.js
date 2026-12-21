@@ -3,7 +3,7 @@ const js = require('@eslint/js');
 const globals = require('globals');
 
 module.exports = [
-  { ignores: ['node_modules/**', 'dist/**'] },
+  { ignores: ['node_modules/**', 'dist/**', 'website/vendor/**'] },
   js.configs.recommended,
   {
     files: ['**/*.js'],
@@ -18,5 +18,7 @@ module.exports = [
       'no-unused-vars': ['warn', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
       'no-empty': ['warn', { allowEmptyCatch: true }]
     }
-  }
+  },
+  // The download page uses standard browser modules.
+  { files: ['website/**/*.js'], languageOptions: { sourceType: 'module' } }
 ];

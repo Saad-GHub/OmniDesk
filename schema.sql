@@ -1,4 +1,5 @@
--- db/schema.sql
+-- Creates the OmniDesk database. OmniDesk adds any missing column or table itself at startup
+-- (main/migrations.js), so an older database needs no manual change.
 IF NOT EXISTS (SELECT * FROM sys.databases WHERE name = 'OmniDeskDB')
 BEGIN
     CREATE DATABASE OmniDeskDB;
@@ -15,10 +16,14 @@ BEGIN
         Username VARCHAR(50) UNIQUE NOT NULL,
         PasswordHash VARCHAR(255) NOT NULL,
         Role VARCHAR(20) DEFAULT 'Employee',
-        SlackAccessToken VARCHAR(255) NULL,
-        ClickUpAccessToken VARCHAR(255) NULL,
-        LinkedInAccessToken VARCHAR(255) NULL,
-        CreatedAt DATETIME DEFAULT GETDATE()
+        CreatedAt DATETIME DEFAULT GETDATE(),
+        IsActive BIT NOT NULL CONSTRAINT DF_Users_IsActive DEFAULT 1,
+        MustChangePassword BIT NOT NULL CONSTRAINT DF_Users_MustChange DEFAULT 0,
+        RecoveryHash VARCHAR(255) NULL,
+        TotpSecret VARCHAR(64) NULL,
+        TotpEnabled BIT NOT NULL CONSTRAINT DF_Users_Totp DEFAULT 0,
+        TotpLastStep BIGINT NULL,
+        LastLoginAt DATETIME NULL
     );
 END
 GO
@@ -35,9 +40,29 @@ BEGIN
         UserID INT NULL,
         Username VARCHAR(50) NULL,
         Category VARCHAR(30) NOT NULL,
-        ActionTitle VARCHAR(150) NOT NULL,
+        ActionTitle NVARCHAR(150) NOT NULL,
         Details NVARCHAR(500) NULL,
         CreatedAt DATETIME DEFAULT GETDATE()
+    );
+END
+GO
+
+IF OBJECT_ID('dbo.Candidates', 'U') IS NULL
+BEGIN
+    CREATE TABLE Candidates (
+        UserID INT NOT NULL,
+        CandidateID NVARCHAR(100) NOT NULL,
+        Name NVARCHAR(150) NOT NULL,
+        Email NVARCHAR(254) NULL,
+        JobTitle NVARCHAR(200) NULL,
+        Stage VARCHAR(20) NOT NULL,
+        Rating TINYINT NULL,
+        NextInterviewAt DATETIME NULL,
+        HiredFor NVARCHAR(200) NULL,
+        Details NVARCHAR(MAX) NOT NULL, -- full record as JSON: notes, interviews, resume, source email
+        UpdatedAt DATETIME NOT NULL CONSTRAINT DF_Candidates_UpdatedAt DEFAULT GETDATE(),
+        CONSTRAINT PK_Candidates PRIMARY KEY (UserID, CandidateID),
+        CONSTRAINT FK_Candidates_Users FOREIGN KEY (UserID) REFERENCES Users (UserID)
     );
 END
 GO

@@ -18,24 +18,13 @@ Declared in [`package.json`](package.json):
 
 ---
 
-## How the Project Works (Architecture & Flow)
+## How the Project Works
 
-1. **Startup & Database Connection (`main.js`):**
-   - Loads environment variables from `.env` (if present).
-   - Connects to local Microsoft SQL Server (`OmniDeskDB` on `localhost` with `encrypt: false` and `trustServerCertificate: true`, as configured in `main.js`) and ensures the `ActivityLogs` table exists.
-   - Opens a `1440×900` `BrowserWindow` loading `login.html`.
-2. **Local Authentication (`login.html` → `main.js`):**
-   - Users sign in or register via Electron IPC (`attempt-login`, `attempt-signup`) against the `Users` table in `OmniDeskDB`.
-   - On successful login, the window loads `index.html`.
-3. **Main Workspace & IPC (`index.html` + `renderer.js` ↔ `main.js`):**
-   - `renderer.js` manages the UI across six navigation tabs: **Home**, **LinkedIn**, **ClickUp**, **Slack**, **Audit Log & Team**, and **Profile** (plus light/dark theme switching and a command palette).
-   - `renderer.js` invokes `ipcMain` handlers in `main.js` for:
-     - **OAuth & Account Management:** `connect-account`, `get-connected-accounts`, `disconnect-account`
-     - **Provider Sync & Actions:** `sync-gmail`, `sync-slack`, `sync-clickup`, `update-clickup-task`, `execute-hiring-pipeline`
-     - **Team, Logs & State:** `get-team-users`, `get-activity-logs`, `log-activity`, `get-workspace-state`, `save-workspace-state`, `change-password`, `logout-user`
-4. **OAuth & Encrypted Token Storage (`main.js`):**
-   - Connecting a provider opens its OAuth authorization flow and listens on a local loopback callback URL (`127.0.0.1` / `localhost`) with `state` validation (and PKCE S256 where used).
-   - Access/refresh tokens are encrypted using Electron `safeStorage` (when supported by Windows) and saved per local user in Electron's app data directory.
+1. **Startup ([`main.js`](main.js)):** loads `.env`, opens the login window, connects to SQL Server and adds any missing table or column ([`main/migrations.js`](main/migrations.js)).
+2. **Sign-in ([`login.html`](login.html) ↔ [`main/auth-ipc.js`](main/auth-ipc.js)):** checks the `Users` table, then asks for a two-step code or a new password if the account needs one.
+3. **Workspace ([`index.html`](index.html)):** the pages in [`renderer/`](renderer) and [`views/`](views) draw the tabs. They have no Node access; everything goes through the channels allowed in [`preload.js`](preload.js) to the handlers in [`main/`](main).
+4. **Connected accounts ([`main/oauth.js`](main/oauth.js), [`main/accounts.js`](main/accounts.js)):** OAuth with `state` checks (and PKCE where supported). Tokens are encrypted with Windows and saved per OmniDesk user.
+5. **Sync ([`renderer/sync.js`](renderer/sync.js)):** saved data appears at once, then each account refreshes in the background every 5, 15 or 30 minutes. The chips on Home show when each one last synced and any problem.
 
 ---
 
@@ -44,6 +33,10 @@ Declared in [`package.json`](package.json):
 - Pages run with `contextIsolation`, `sandbox` and no Node integration. They reach the main process only through the allow-listed channels in `preload.js`.
 - Every IPC handler checks that the call comes from OmniDesk's own `login.html` / `index.html` in the main window. Navigation to other sites and new windows are blocked.
 - Roles are enforced in the main process: only an `Admin` can run the hiring pipeline or see every user's team row and audit log. Employees see only their own.
+- An admin's change of role, a turned-off account or a changed password takes effect within about 30 seconds, also in a session that is already open.
+- Two-step verification uses standard authenticator apps (TOTP). Each code works once. The secret is stored in the `Users` table, so protect access to the database.
+- Recovery codes are shown once, stored as a hash and replaced after use.
+- The hiring pipeline shows every step before it runs, and invites somebody to ClickUp only if you tick that box.
 - Sign-in locks a username after 5 failed attempts (30s, doubling up to 15 min, in memory until restart). Failed attempts are written to the audit log.
 - "Keep me signed in" lasts 14 days and stops working as soon as the password changes.
 - Disconnecting Gmail or Slack also revokes the token at the provider (LinkedIn/ClickUp: remove the app in their security settings).
@@ -52,44 +45,41 @@ Declared in [`package.json`](package.json):
 
 ## Features
 
-- **Local Sign-In & Registration:** SQL Server-backed user accounts (`Users` table) with bcrypt-hashed passwords, signup validation with a strength meter, optional "Keep me signed in" (encrypted session), password change support, and role-based records.
-- **Profile & Workspace Customization:** Connected-account status management, light/dark theme toggle, avatar/name preferences, notifications, and command palette.
-- **Gmail Integration:** Read-only Gmail OAuth (`gmail.readonly`) that loads up to 10 recent inbox messages (sender, subject, date, snippet, unread status) and flags hiring/candidate-related emails by keywords.
-- **Slack Integration:** OAuth v2 user identity connection (`oauth/v2/authorize`, `oauth.v2.access` with PKCE S256). Supports syncing workspace members and channels when the required scopes are granted, and optional channel/member actions in the hiring flow.
-- **LinkedIn Integration:** OpenID Connect sign-in for basic member profile identity (does not provide candidate search, jobs, or recruiter APIs).
-- **ClickUp Integration:** OAuth connection to sync workspaces/teams, spaces/lists, and tasks, as well as creating or updating ClickUp tasks/comments.
-- **Hiring / Onboarding Pipeline:** Coordinates a candidate across a ClickUp task/project and an optional Slack channel. Provider actions fail or skip gracefully if an integration is not connected or lacks permissions.
-- **Audit Log & Team View:** Records user and system actions in SQL Server `ActivityLogs` and displays registered team members.
+- **Accounts:** sign-up, sign-in, "Keep me signed in", recovery code for a forgotten password, two-step verification.
+- **Admin panel:** change roles, turn accounts off and on, reset passwords. There is always at least one active admin.
+- **Activity log:** search, category, person and date filters, pages, CSV export.
+- **Candidates:** Kanban board, rating, dated notes, resume, interviews with reminders and a Google Calendar link. Stored in SQL Server.
+- **Hiring pipeline:** preview, confirm, then ClickUp task, optional ClickUp invite, checklist and Slack channel. Each step reports its own result.
+- **Onboarding checklist:** one editable template, and each new hire's own list on Home.
+- **Gmail:** inbox with filters, reading, replies, new emails and drafts; turn a message into a candidate or a task.
+- **ClickUp:** every workspace, space, folder and list; create tasks in a real list, change status, comment.
+- **Slack:** channels with their real members, chat, create public or private channels.
+- **LinkedIn:** sign-in profile, plus job and message alerts read from LinkedIn emails in Gmail. LinkedIn offers no public API for applicants or messages.
+- **Home:** hires per month, tasks created and completed per week, sync status, upcoming interviews, items that need attention.
+- **Updates:** the installed app downloads new versions from GitHub Releases and installs them when it closes.
 
 > **Note on UI data:** Some screens include local workspace/demo state so the UI remains interactive even when providers are not connected. Seeing data on screen does not by itself mean a live API is connected.
 
 ---
 
-## Project Structure (File Map)
+## Project Structure
 
-| File | Purpose |
+| Path | Purpose |
 | --- | --- |
-| [`main.js`](main.js) | Electron main process: SQL Server connection, IPC handlers, OAuth/PKCE flows, encrypted token storage, provider API calls, and hiring pipeline logic |
-| [`renderer.js`](renderer.js) | Frontend controller: tab switching, local workspace state, provider sync triggers, notifications, profile settings, and hiring/onboarding UI |
-| [`index.html`](index.html) | Main workspace markup (sidebar navigation for Home, LinkedIn, ClickUp, Slack, Audit Log & Team, Profile) |
-| [`login.html`](login.html) | Local login and registration screen |
-| [`styles.css`](styles.css) | Dark/light themes and layout styling (palette includes `#0A0A0A`, `#007BA7`, `#FF2D95` with a dotted background) |
-| [`schema.sql`](schema.sql) | SQL Server script to create `OmniDeskDB`, `Users`, and `ActivityLogs`, (no default admin account) |
-| [`preload.js`](preload.js) | Sandbox bridge: exposes only the allow-listed IPC channels to the pages (`window.omniIpc`) |
-| [`module-loader.js`](module-loader.js) | Tiny module registry for the sandboxed pages (`omniDefine` / `omniRequire`) |
-| [`security.js`](security.js) | Login lockout and remembered-session checks (expiry + password-change invalidation) |
-| [`validation.js`](validation.js) | Username/password rules shared by the main process and the login page |
-| [`auth.js`](auth.js) | Password hashing (bcrypt), legacy-password upgrade, and username/password validation |
-| [`login.js`](login.js) | Login & registration screen controller |
-| [`toast.js`](toast.js) | Toast notifications for status messages (stacked pile that fans out on hover, drawn success tick) |
-| [`motion.js`](motion.js) | Interface motion: theme wipe, number odometer, hold-to-confirm, button→progress, Kanban drag lift, skeleton reveal, collapse-out. Respects “Reduce motion” (Windows setting or Profile → Notifications) |
-| [`test/`](test) | Unit tests (`npm test`, Node's built-in test runner) |
-| [`package.json`](package.json) | Dependencies plus `start`, `test`, `lint`, `format`, `dist` scripts and the `electron-builder` installer config |
-| [`.env.example`](.env.example) | Template listing all supported OAuth environment variables |
-| `.env` | Local OAuth secrets/config (Git-ignored — never share or commit this file) |
-| [`.gitignore`](.gitignore) | Excludes `node_modules/`, `dist/`, `.env`, `*.log`, and `.vscode/` from Git |
-| [`OAUTH_SETUP_GUIDE.md`](OAUTH_SETUP_GUIDE.md) | Step-by-step developer console setup notes (verify Slack steps against `main.js`, as the guide's Slack OpenID notes are older than the current OAuth v2 PKCE implementation) |
-| `omnidesk-logo.png`, `omnidesk.ico` | App logo and Windows icon assets |
+| [`main.js`](main.js) | Starts Electron, the window and the database |
+| [`main/`](main) | Main process, one file per job: `db`, `migrations`, `session`, `ipc` (guards), `auth-ipc`, `admin`, `audit`, `workspace`, `oauth`, `accounts`, `gmail`, `clickup`, `slack`, `pipeline`, `files`, `updater` |
+| [`renderer.js`](renderer.js) | Starts the workspace page: navigation, theme, dialogs |
+| [`renderer/`](renderer) | Shared page state (`app`), sync, accounts, home, hiring, team, security and the lists on each tab |
+| [`views/`](views) | Candidate window, Kanban boards, charts, chat, Gmail |
+| [`index.html`](index.html), [`login.html`](login.html), [`login.js`](login.js), [`styles.css`](styles.css) | Pages and styles |
+| [`preload.js`](preload.js), [`module-loader.js`](module-loader.js) | The only bridge between pages and the main process; small module loader for sandboxed pages |
+| [`auth.js`](auth.js), [`validation.js`](validation.js), [`security.js`](security.js), [`totp.js`](totp.js) | Passwords, input rules, lockout and sessions, two-step codes |
+| [`mime.js`](mime.js), [`csv.js`](csv.js), [`candidate-store.js`](candidate-store.js), [`linkedin-email.js`](linkedin-email.js) | Email building and reading, CSV, candidate rows, LinkedIn alert emails |
+| [`motion.js`](motion.js), [`toast.js`](toast.js) | Animations (respect "Reduce motion") and messages |
+| [`schema.sql`](schema.sql) | Creates `OmniDeskDB` |
+| [`test/`](test), [`.github/workflows/`](.github/workflows) | Tests; GitHub runs them on every push and builds releases from tags |
+| [`website/`](website) | Download page (static, deployed separately) |
+| [`.env.example`](.env.example), [`OAUTH_SETUP_GUIDE.md`](OAUTH_SETUP_GUIDE.md) | Settings template and provider setup steps |
 
 ---
 
@@ -112,7 +102,7 @@ Declared in [`package.json`](package.json):
    ```
 
 3. Set up the database:
-   - Open [`schema.sql`](schema.sql) in SQL Server Management Studio (SSMS) and execute it to create `OmniDeskDB`, `Users`, and `ActivityLogs`.
+   - Open [`schema.sql`](schema.sql) in SQL Server Management Studio (SSMS) and execute it to create `OmniDeskDB` and its tables.
    - Set `DB_SERVER`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env` (see [`.env.example`](.env.example)) to match your local SQL Server instance.
 4. Configure OAuth credentials (optional for local UI exploration, required for live provider sync):
    - Copy `.env.example` to `.env` and fill in credentials for the providers you have configured.
@@ -135,8 +125,8 @@ Add provider app credentials to `.env` and restart OmniDesk after any change. Ca
 
 | Provider | Environment Variables | Callback URI & Notes |
 | --- | --- | --- |
-| **Gmail** | `GOOGLE_CLIENT_ID`, optional `GOOGLE_CLIENT_SECRET` | Google OAuth **Desktop app** client; OmniDesk starts a temporary `127.0.0.1` callback on a free port. Enable Gmail API and add test users if the consent screen is in Testing. Requests `openid`, `email`, `profile`, `gmail.readonly`. |
-| **Slack** | `SLACK_CLIENT_ID`, optional `SLACK_CLIENT_SECRET`, optional `SLACK_REDIRECT_URI` | Default: `http://localhost:43821/omnidesk/oauth/callback`. Uses Slack OAuth v2 (`users:read`, `users:read.email`) with PKCE S256. Register the exact redirect URL and enable PKCE in your Slack app settings. Add `channels:read` if live channel listing is needed. |
+| **Gmail** | `GOOGLE_CLIENT_ID`, optional `GOOGLE_CLIENT_SECRET` | Google OAuth **Desktop app** client; OmniDesk starts a temporary `127.0.0.1` callback on a free port. Enable Gmail API and add test users if the consent screen is in Testing. Requests `openid`, `email`, `profile`, `gmail.readonly`, `gmail.compose`. |
+| **Slack** | `SLACK_CLIENT_ID`, optional `SLACK_CLIENT_SECRET`, optional `SLACK_REDIRECT_URI` | `SLACK_REDIRECT_URI`, default `http://localhost:43821/omnidesk/oauth/callback`. Uses Slack OAuth v2 (`users:read`, `users:read.email`) with PKCE S256. Register the exact redirect URL and enable PKCE in your Slack app settings. List further scopes (channels, chat, creating channels) in `SLACK_EXTRA_USER_SCOPES`; see [`.env.example`](.env.example). |
 | **LinkedIn** | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Default: `https://localhost/omnidesk/oauth/callback`. Enable **Sign In with LinkedIn using OpenID Connect** and register the exact callback URL. |
 | **ClickUp** | `CLICKUP_CLIENT_ID`, `CLICKUP_CLIENT_SECRET` | Default: `https://localhost/omnidesk/oauth/callback`. Create an OAuth app and register the exact callback URL. |
 
@@ -159,9 +149,9 @@ OAUTH_REDIRECT_URI=https://localhost/omnidesk/oauth/callback
 
 ## Data & Storage
 
-- **SQL Server (`OmniDeskDB`):** Stores local users (`Users`) and audit events (`ActivityLogs`). `Users` also contains legacy provider-token columns, while active OAuth tokens are stored separately.
+- **SQL Server (`OmniDeskDB`):** `Users`, `ActivityLogs` and `Candidates`. Older databases are upgraded at startup; nothing is removed from them.
 - **Encrypted OAuth Tokens:** Saved per local user in Electron's app data directory and encrypted with Electron `safeStorage` where supported by Windows. Disconnecting a provider deletes the local token (you can also revoke access from the provider's security settings).
-- **UI & Workspace State:** Per-user workspace state is persisted locally by Electron; theme preference is stored in browser `localStorage`.
+- **UI & Workspace State:** Jobs, notifications, checklists and the last synced data are saved per user in a local file; resumes are copied into the app data folder; theme preference is stored in browser `localStorage`.
 
 ---
 
@@ -170,11 +160,10 @@ OAUTH_REDIRECT_URI=https://localhost/omnidesk/oauth/callback
 - **Password Storage:** New and changed passwords are stored as bcrypt hashes. Older plaintext rows (such as the old `saad_admin` seed — change that password if your database still has it) still sign in and are upgraded to a hash automatically on first successful login.
 - **DB Config:** SQL Server credentials are read from `.env` (`DB_*` variables), not from source code.
 - **Content Security Policy:** `login.html` and `index.html` ship a strict CSP (no inline scripts, no remote content in the renderer).
-- **Electron Renderer Settings:** `nodeIntegration: true` and `contextIsolation: false` are enabled in `main.js` for simplicity in a student demo; production Electron apps should use `contextIsolation: true` with a `preload` script.
 - **Desktop OAuth Secrets:** Client secrets in a local desktop app are extractable; a production multi-user product should handle secret-bearing token exchanges on a backend server.
-- **Scope & Guide Differences:** `OAUTH_SETUP_GUIDE.md` contains older Slack OpenID Connect notes—treat `main.js` (OAuth v2 + PKCE) as authoritative.
-- **Tests & Tooling:** `npm test` (auth unit tests), `npm run lint` (ESLint), `npm run format` (Prettier).
-- **Installer:** `npm run dist` builds a Windows NSIS installer into `dist/`. `.env` is deliberately **not** packaged; for an installed copy, place your `.env` in `%APPDATA%\OmniDesk\.env`.
+- **Tests & Tooling:** `npm test`, `npm run lint` (ESLint), `npm run format` (Prettier).
+- **Installer:** `npm run dist` builds a Windows NSIS installer into `dist/`. `.env` is deliberately **not** packaged; for an installed copy, place your `.env` in `%APPDATA%\OmniDesk\.env`. The installer is not code-signed, so Windows SmartScreen shows a warning.
+- **Releasing:** raise `version` in `package.json`, commit, then push a matching tag (`git tag v1.1.0`, `git push origin v1.1.0`). GitHub builds the installer and publishes it; installed copies update from there.
 
 ---
 

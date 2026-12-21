@@ -79,7 +79,9 @@ function toast(message, type = 'info') {
 }
 
 function openExternal(url) {
-  return window.omni?.invoke('open-external', url).catch(() => {});
+  return window.omni.invoke('open-external', url)
+    .then(result => { if (!result.opened) toast('This link cannot be opened from OmniDesk.', 'error'); })
+    .catch(error => window.omni.reportError(error, 'Could not open the link'));
 }
 
 function gmailUrl(threadId) {
@@ -107,6 +109,32 @@ function skeleton(rows = 4, label = 'Loading…') {
       h('span', { class: 'skeleton-lines' }, h('span', { class: 'skeleton-line' }), h('span', { class: 'skeleton-line short' }))));
   }
   return list;
+}
+
+/**
+ * Opens a dialog. `content` is a list of elements, `buttons` is [{ label, run, primary }].
+ * It is removed from the page when closed, so codes and passwords in it do not linger.
+ */
+function openDialog(title, content, buttons = [], { wide = false } = {}) {
+  const dialog = { close: () => backdrop.remove() };
+  const card = h('div', { class: `modal-card${wide ? ' modal-wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    h('div', { class: 'modal-header' }, h('h3', { text: title }), h('button', { type: 'button', class: 'modal-close', 'aria-label': 'Close', on: { click: dialog.close } }, icon('x'))),
+    h('form', { class: 'modal-form', on: { submit: event => { event.preventDefault(); primary?.click(); } } }, content,
+      h('div', { class: 'modal-footer' },
+        h('button', { type: 'button', class: 'btn-secondary', text: buttons.length ? 'Cancel' : 'Close', on: { click: dialog.close } }),
+        buttons.map(button => h('button', {
+          type: 'button', class: button.primary ? 'btn-primary' : 'btn-secondary', text: button.label, on: {
+            click: async event => {
+              const target = event.currentTarget;
+              target.disabled = true; // a second click must not repeat the action
+              try { await button.run(); } finally { target.disabled = false; }
+            }
+          }
+        })))));
+  const primary = card.querySelector('.modal-footer .btn-primary');
+  const backdrop = h('div', { class: 'modal-backdrop', dataset: { dynamic: 'true' } }, card);
+  document.body.append(backdrop);
+  return dialog;
 }
 
 /** Wire a column (or any element) as a drop target for draggable cards. */
@@ -137,5 +165,5 @@ function setActivePill(group, button) {
   group.querySelectorAll('.filter-pill').forEach(b => b.classList.toggle('active', b === button));
 }
 
-module.exports = { friendlyError, h, icon, brand, avatar, initials, timeAgo, toast, openExternal, gmailUrl, empty, skeleton, dropZone, draggable, setActivePill };
+module.exports = { friendlyError, h, icon, brand, avatar, initials, timeAgo, toast, openExternal, gmailUrl, empty, skeleton, dropZone, draggable, setActivePill, openDialog };
 });

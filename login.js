@@ -35,20 +35,38 @@ document.querySelectorAll('.peek-btn').forEach(btn => {
   });
 });
 
-// UI Toggles
-const loginForm = document.getElementById('login-form');
-const signupForm = document.getElementById('signup-form');
-
-document.getElementById('show-signup').addEventListener('click', () => {
-  loginForm.style.display = 'none';
-  signupForm.style.display = 'block';
-  document.getElementById('signup-username').focus();
+// Only one of these panels is visible at a time.
+const PANELS = ['login-form', 'signup-form', 'reset-form', 'recovery-panel'];
+function showPanel(id, focusId) {
+  for (const panel of PANELS) document.getElementById(panel).style.display = panel === id ? 'block' : 'none';
+  if (focusId) document.getElementById(focusId).focus();
+}
+document.getElementById('show-signup').addEventListener('click', () => showPanel('signup-form', 'signup-username'));
+document.getElementById('show-login').addEventListener('click', () => showPanel('login-form', 'login-username'));
+document.getElementById('show-reset').addEventListener('click', () => {
+  document.getElementById('reset-username').value = document.getElementById('login-username').value;
+  showPanel('reset-form', 'reset-username');
 });
+document.getElementById('reset-back').addEventListener('click', () => showPanel('login-form', 'login-username'));
 
-document.getElementById('show-login').addEventListener('click', () => {
-  signupForm.style.display = 'none';
-  loginForm.style.display = 'block';
-  document.getElementById('login-username').focus();
+function showRecoveryCode(title, code) {
+  document.getElementById('recovery-title').textContent = title;
+  document.getElementById('recovery-code').textContent = code;
+  document.getElementById('recovery-copy').textContent = 'Copy code';
+  showPanel('recovery-panel', 'recovery-done');
+}
+document.getElementById('recovery-copy').addEventListener('click', async event => {
+  const button = event.currentTarget;
+  try {
+    await navigator.clipboard.writeText(document.getElementById('recovery-code').textContent);
+    button.textContent = 'Copied';
+  } catch {
+    button.textContent = 'Could not copy. Select the code and press Ctrl+C.';
+  }
+});
+document.getElementById('recovery-done').addEventListener('click', () => {
+  document.getElementById('recovery-code').textContent = '';
+  showPanel('login-form', 'login-username');
 });
 
 // Enter-key navigation: Username -> Password -> Submit
@@ -81,19 +99,38 @@ signupPassInput.addEventListener('input', () => {
 });
 
 function showSignupError(message) {
-  document.getElementById('signup-success').style.display = 'none';
   document.getElementById('signup-error-text').textContent = message;
   document.getElementById('signup-error').style.display = 'block';
 }
 
 // --- Login Logic ---
+const codeField = document.getElementById('login-code-field');
+const newPassField = document.getElementById('login-newpass-field');
+const codeInput = document.getElementById('login-code');
+const newPassInput = document.getElementById('login-newpass');
+for (const input of [codeInput, newPassInput]) {
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-login').click(); }
+  });
+}
+// A different account starts again without the extra steps.
+loginUserInput.addEventListener('input', () => {
+  codeField.hidden = newPassField.hidden = true;
+  codeInput.value = newPassInput.value = '';
+});
+
+function showLoginMessage(message) {
+  document.getElementById('login-error-text').textContent = message;
+  document.getElementById('login-error').style.display = 'block';
+}
+
 document.getElementById('btn-login').addEventListener('click', () => {
   const user = document.getElementById('login-username').value;
   const pass = document.getElementById('login-password').value;
   const remember = document.getElementById('login-remember').checked;
   document.getElementById('login-error').style.display = 'none';
   document.getElementById('btn-login').innerText = 'Authenticating...';
-  ipcRenderer.send('attempt-login', { username: user, password: pass, remember });
+  ipcRenderer.send('attempt-login', { username: user, password: pass, remember, code: codeInput.value.trim(), newPassword: newPassInput.value });
 });
 
 ipcRenderer.on('login-response', (event, response) => {
@@ -101,8 +138,18 @@ ipcRenderer.on('login-response', (event, response) => {
     document.getElementById('btn-login').innerText = 'Loading...';
   } else {
     document.getElementById('btn-login').innerText = 'Secure Login';
-    document.getElementById('login-error-text').textContent = response.error || 'Invalid credentials. Please try again.';
-    document.getElementById('login-error').style.display = 'block';
+    if (response.mustChange) {
+      newPassField.hidden = false;
+      newPassInput.focus();
+      showLoginMessage(response.error || 'Your password was reset by an admin. Choose a new one to continue.');
+    } else if (response.needsCode) {
+      codeField.hidden = false;
+      codeInput.value = '';
+      codeInput.focus();
+      showLoginMessage(response.error || 'Enter the 6-digit code from your authenticator app.');
+    } else {
+      showLoginMessage(response.error || 'Invalid credentials. Please try again.');
+    }
   }
 });
 
@@ -128,14 +175,41 @@ ipcRenderer.on('signup-response', (event, response) => {
   document.getElementById('btn-signup').innerText = 'Register Account';
   if (response.success) {
     document.getElementById('signup-error').style.display = 'none';
-    document.getElementById('signup-success-text').textContent = response.role === 'Admin'
-      ? 'Admin account created (first user on this database). You can now log in.'
-      : 'Account created! You can now log in.';
-    document.getElementById('signup-success').style.display = 'block';
+    loginUserInput.value = document.getElementById('signup-username').value;
     document.getElementById('signup-username').value = '';
     document.getElementById('signup-password').value = '';
     strengthBar.dataset.score = '0';
+    showRecoveryCode(response.role === 'Admin' ? 'Admin account created. Save your recovery code' : 'Account created. Save your recovery code', response.recoveryCode);
   } else {
     showSignupError(response.error || 'Registration failed. Username may exist.');
   }
+});
+
+// --- Password reset ---
+function showResetError(message) {
+  document.getElementById('reset-error-text').textContent = message;
+  document.getElementById('reset-error').style.display = 'block';
+}
+for (const id of ['reset-username', 'reset-code', 'reset-password']) {
+  document.getElementById(id).addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-reset').click(); }
+  });
+}
+document.getElementById('btn-reset').addEventListener('click', () => {
+  const username = document.getElementById('reset-username').value.trim();
+  const recoveryCode = document.getElementById('reset-code').value.trim();
+  const newPassword = document.getElementById('reset-password').value;
+  const problem = !username || !recoveryCode ? 'Enter your username and recovery code.' : auth.validatePassword(newPassword);
+  if (problem) { showResetError(problem); return; }
+  document.getElementById('reset-error').style.display = 'none';
+  document.getElementById('btn-reset').innerText = 'Resetting...';
+  ipcRenderer.send('attempt-reset', { username, recoveryCode, newPassword });
+});
+ipcRenderer.on('reset-response', (event, response) => {
+  document.getElementById('btn-reset').innerText = 'Reset Password';
+  if (!response.success) { showResetError(response.error || 'Password reset failed.'); return; }
+  loginUserInput.value = document.getElementById('reset-username').value.trim();
+  document.getElementById('reset-code').value = '';
+  document.getElementById('reset-password').value = '';
+  showRecoveryCode('Password changed. Save your new recovery code', response.recoveryCode);
 });

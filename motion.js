@@ -71,7 +71,7 @@
     const columns = [];
     for (const ch of next) {
       if (!/\d/.test(ch)) {
-        visual.append(document.createTextNode(ch));
+        visual.append(ch === ' ' ? '\u00a0' : ch); // a plain space is dropped at the edge of a flex item
         continue;
       }
       const fromRight = nextDigitCount - digitIndex - 1;

@@ -21,8 +21,9 @@ const isLive = task => String(task?.id || '').startsWith('cu-') && task.source =
 /** Change a task's status locally and, for live tasks, in ClickUp too. */
 async function setTaskStatus(task, status) {
   if (!task || task.status === status) return;
-  const previous = task.status;
+  const previous = { status: task.status, completedAt: task.completedAt };
   task.status = status;
+  task.completedAt = status === 'completed' ? new Date().toISOString() : '';
   omni().saveWorkspace();
   omni().renderAll();
   if (!isLive(task)) {
@@ -36,7 +37,7 @@ async function setTaskStatus(task, status) {
     omni().addNotification('clickup', `Moved in ClickUp: ${task.title}`, `Now "${res.status}"`);
     toast(`ClickUp updated — "${task.title}" is now ${res.status}`, 'success');
   } catch (error) {
-    task.status = previous;
+    Object.assign(task, previous);
     toast(`Could not update ClickUp: ${omni().readableError(error)}`, 'error');
   }
   omni().saveWorkspace();
@@ -169,6 +170,7 @@ function openTaskDetail(id) {
     task.project,
     task.assignees?.length ? `Assigned: ${task.assignees.join(', ')}` : 'Unassigned',
     `Priority: ${task.priority || 'normal'}`,
+    task.dueAt ? `Due: ${new Date(task.dueAt).toLocaleDateString()}` : '',
     task.slackChannel ? `Slack: ${task.slackChannel}` : '',
     isLive(task) ? 'Live in ClickUp' : 'Local task'
   ].filter(Boolean).join(' · ');

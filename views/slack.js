@@ -71,7 +71,7 @@ function renderChat() {
   input.placeholder = `Message ${ch.name}`;
   const teamId = ws().slackWorkspace?.id;
   head.replaceChildren(
-    h('div', { class: 'chat-head-title' }, h('strong', { text: ch.name }), h('small', { text: `${ch.linkedProject || 'Slack channel'} · ${(ch.members || []).length} members` })),
+    h('div', { class: 'chat-head-title' }, h('strong', { text: ch.name }), h('small', { text: `${ch.linkedProject || 'Slack channel'} · ${memberText(ch)}` })),
     h('div', { class: 'sub-row-actions' },
       omni().makePill(isLive(ch) ? 'Live' : 'Local only', isLive(ch) ? 'pill-live' : ''),
       isLive(ch) && teamId ? h('button', { class: 'btn-text btn-sm', text: 'Open in Slack', on: { click: () => openExternal(`https://app.slack.com/client/${encodeURIComponent(teamId)}/${encodeURIComponent(ch.id.slice(3))}`) } }) : null)
@@ -179,5 +179,18 @@ function render() {
   renderOnboarding();
 }
 
-module.exports = { bind, render };
+const memberText = ch => {
+  const count = ch.memberCount ?? (ch.members || []).length;
+  return `${count} member${count === 1 ? '' : 's'}`;
+};
+
+function openChannel(id) {
+  selectedId = id;
+  render();
+  const channel = selected();
+  if (channel) loadHistory(channel);
+  document.getElementById('sl-chat-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+module.exports = { bind, render, openChannel };
 });

@@ -1,6 +1,6 @@
 omniDefine('gmail', function (module, require) {
-// Gmail tab: read-only inbox with filters/search, and one-click "make candidate" / "make task".
-const { friendlyError, h, icon, toast, openExternal, gmailUrl, empty, skeleton, timeAgo, setActivePill } = require('./shared');
+// Gmail tab: inbox with filters/search, reading, replying, drafts, and "make candidate" / "make task".
+const { friendlyError, h, icon, toast, openExternal, gmailUrl, empty, skeleton, timeAgo, setActivePill, openDialog } = require('./shared');
 
 const HIRING_QUERY = '(application OR applied OR applicant OR interview OR resume OR CV OR hiring OR candidate) newer_than:90d';
 const HIRING_RE = /application|applied|applicant|interview|resume|\bcv\b|hiring|candidate|offer letter/i;
@@ -62,16 +62,56 @@ function toCandidate(email) {
 }
 
 function toTask(email) {
-  document.getElementById('new-task-title').value = `Follow up: ${email.subject}`.slice(0, 120);
-  document.getElementById('new-task-desc').value = `From: ${email.from}\n\n${email.snippet}`;
-  document.getElementById('task-modal').hidden = false;
-  document.getElementById('new-task-project').focus();
+  omniRequire('./renderer/clickup-page').openTaskModal({ title: `Follow up: ${email.subject}`.slice(0, 120), description: `From: ${email.from}\n\n${email.snippet}` });
+}
+
+/** New email, or a reply when `replyTo` (a message from gmail-read) is given. */
+function composeEmail({ to = '', subject = '', body = '', replyTo = null } = {}) {
+  const input = (value, placeholder) => h('input', { type: 'text', value, placeholder });
+  const field = (label, control) => h('label', {}, h('span', { text: label }), control);
+  const toInput = input(to || replyTo?.replyTo || '', 'name@example.com, another@example.com');
+  const ccInput = input('', 'Optional');
+  const subjectInput = input(subject || (replyTo ? (/^re:/i.test(replyTo.subject) ? replyTo.subject : `Re: ${replyTo.subject}`) : ''), 'Subject');
+  const quoted = replyTo ? `\n\nOn ${new Date(replyTo.date).toLocaleString()}, ${replyTo.from} wrote:\n${replyTo.text.split('\n').map(line => `> ${line}`).join('\n')}` : '';
+  const area = h('textarea', { rows: 12, placeholder: 'Write your message…' });
+  area.value = body + quoted;
+
+  const submit = async draft => {
+    try {
+      const result = await omni().invoke('gmail-compose', { to: toInput.value, cc: ccInput.value, subject: subjectInput.value, body: area.value, replyToMessageId: replyTo?.id, draft });
+      if (result.missingScope) {
+        toast('Gmail has not given OmniDesk permission to write emails. In Profile → Connected Accounts, disconnect Gmail, connect it again and tick every box on the Google page.', 'error');
+        return;
+      }
+      dialog.close();
+      toast(draft ? 'Saved in your Gmail drafts' : 'Email sent', 'success');
+    } catch (err) { omni().reportError(err, draft ? 'Draft not saved' : 'Email not sent'); }
+  };
+  const dialog = openDialog(replyTo ? 'Reply' : 'New email', [field('To', toInput), field('Cc', ccInput), field('Subject', subjectInput), field('Message', area)], [
+    { label: 'Save draft', run: () => submit(true) },
+    { label: 'Send', primary: true, run: () => submit(false) }
+  ], { wide: true });
+  if (replyTo || body) { area.focus(); area.setSelectionRange(body.length, body.length); area.scrollTop = 0; }
+  else toInput.focus();
+}
+
+async function readEmail(email) {
+  const body = h('div', { class: 'email-body' }, skeleton(3, 'Loading email…'));
+  let message = null;
+  const dialog = openDialog(email.subject, [h('p', { class: 'modal-sub', text: `${email.from} · ${new Date(email.date).toLocaleString()}` }), body], [
+    { label: 'Open in Gmail', run: () => openExternal(gmailUrl(email.threadId || email.id)) },
+    { label: 'Reply', primary: true, run: () => { if (message) { dialog.close(); composeEmail({ replyTo: message }); } } }
+  ], { wide: true });
+  try {
+    message = await omni().invoke('gmail-read', { messageId: email.id });
+    body.replaceChildren(message.text || 'This email has no text. Open it in Gmail to see it.');
+  } catch (err) { body.replaceChildren(empty(friendlyError(err))); }
 }
 
 function row(email) {
   const isLinkedIn = /linkedin/i.test(email.from);
   return h('article', { class: `gmail-message gmail-row${email.unread ? ' unread' : ''}` },
-    h('div', { class: 'gmail-message-copy' },
+    h('div', { class: 'gmail-message-copy clickable-row', role: 'button', tabindex: '0', on: { click: () => readEmail(email), keydown: e => { if (e.key === 'Enter') readEmail(email); } } },
       h('div', { class: 'gmail-row-top' },
         h('span', { class: 'gmail-from', text: senderName(email.from) }),
         isLinkedIn ? h('span', { class: 'pill pill-linkedin', text: 'LinkedIn' }) : HIRING_RE.test(`${email.subject} ${email.snippet}`) ? h('span', { class: 'pill pill-pending', text: 'Hiring' }) : null),
@@ -113,6 +153,10 @@ function render() {
 }
 
 function bind() {
+  document.getElementById('btn-gm-compose').addEventListener('click', () => {
+    if (connected()) composeEmail();
+    else toast('Connect Gmail in Profile → Connected Accounts first.', 'error');
+  });
   document.getElementById('gm-filters')?.addEventListener('click', e => {
     const btn = e.target.closest('.filter-pill');
     if (!btn) return;
@@ -127,16 +171,11 @@ function bind() {
     document.querySelectorAll('#gm-filters .filter-pill').forEach(b => b.classList.remove('active'));
     load(q);
   });
-  document.getElementById('btn-gm-refresh')?.addEventListener('click', () => load(query).then(() => toast('Gmail refreshed', 'success')));
+  document.getElementById('btn-gm-refresh')?.addEventListener('click', () => load(query).then(() => toast(error || 'Gmail refreshed', error ? 'error' : 'success')));
   document.querySelector('.nav-btn[data-tab="gmail"]')?.addEventListener('click', () => {
     if (!lastSync || Date.now() - new Date(lastSync).getTime() > 60000) load(query);
   });
 }
 
-function onReady() {
-  if (connected()) load('in:inbox');
-  setInterval(() => { if (connected()) load(query); }, 2 * 60 * 1000);
-}
-
-module.exports = { bind, render, onReady, onSyncAll: () => load(query) };
+module.exports = { bind, render, composeEmail, onSyncAll: () => { if (connected()) load(query); } };
 });
