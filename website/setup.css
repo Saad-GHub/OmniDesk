@@ -74,3 +74,5 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
   .code pre { padding: 62px 18px 18px; }
   .setup-page .help { z-index: 3; }
 }
+.guide .pdf-note { margin-top: 18px; font-size: 15px; color: var(--ink-soft); }
+.guide .pdf-note a { color: var(--blue-deep); text-underline-offset: 3px; }

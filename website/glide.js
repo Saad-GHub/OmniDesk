@@ -20,7 +20,7 @@ function step(now) {
   // After a jump to another part of the page, skip most of the way instead of racing through it.
   const furthest = innerHeight * 1.2;
   const gap = Math.max(-furthest, Math.min(furthest, scrollY - glide.y));
-  glide.y = scrollY - gap * Math.exp(-10 * dt);
+  glide.y = scrollY - gap * Math.exp(-8 * dt); // a little softer, so wheel steps blend into one glide
   running = Math.abs(scrollY - glide.y) > 0.3;
   if (!running) glide.y = scrollY;
   tell();

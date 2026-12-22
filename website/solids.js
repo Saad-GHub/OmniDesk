@@ -8,7 +8,7 @@ import {
 export function createRenderer(canvas) {
   try {
     const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // sharp enough behind the text, and much lighter than 2
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = VSMShadowMap; // the only type with a wide, soft edge
     return renderer;
@@ -29,7 +29,7 @@ export function createScene(renderer) {
   sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   sun.shadow.radius = 9;
-  sun.shadow.blurSamples = 16;
+  sun.shadow.blurSamples = 8;
   sun.shadow.bias = -0.0006;
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 24 });
   scene.add(sun);
@@ -85,9 +85,9 @@ export function keepSmooth(renderer, resize) {
   let slow = 0;
   return dt => {
     slow = dt > 0.023 ? slow + 1 : Math.max(0, slow - 0.5);
-    if (slow < 45 || renderer.getPixelRatio() <= 1) return;
+    if (slow < 20 || renderer.getPixelRatio() <= 1) return;
     slow = 0;
-    renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.35));
+    renderer.setPixelRatio(Math.max(1, renderer.getPixelRatio() - 0.25));
     resize();
   };
 }

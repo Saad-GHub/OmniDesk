@@ -25,24 +25,39 @@
     <a class="wordmark" href="#start"><img src="logo.svg" alt="" width="26" height="26">OmniDesk</a>
     <nav aria-label="On this page">
       <a href="#how">How it works</a>
+      <a href="#new">New in 2.0</a>
       <a href="#tour">Inside the app</a>
       <a href="#data">Your data</a>
       <a href="#install">Install</a>
       <a href="setup.html">Database setup</a>
     </nav>
-    <a class="quiet-link" href="https://github.com/Saad-GHub/OmniDesk">Source on GitHub</a>
+    <a class="quiet-link gh" href="https://github.com/Saad-GHub/OmniDesk">Source on GitHub</a>
+    <a class="top-get" href="https://github.com/Saad-GHub/OmniDesk/releases/latest">Download</a>
+    <details class="menu">
+      <summary aria-label="Menu"><span></span></summary>
+      <nav aria-label="Menu">
+        <a href="#how">How it works</a>
+        <a href="#new">New in 2.0</a>
+        <a href="#tour">Inside the app</a>
+        <a href="#data">Your data</a>
+        <a href="#install">Install</a>
+        <a href="setup.html">Database setup</a>
+        <a href="https://github.com/Saad-GHub/OmniDesk">Source on GitHub</a>
+      </nav>
+    </details>
   </header>
 
   <main>
     <section class="scene-step hero" id="start" data-step="0">
       <div class="pin">
         <div class="copy">
+          <p class="badge"><span class="badge-tag">New</span>Version 2.0 is out<span class="badge-more">: roles, shared team data and more</span></p>
           <h1 data-words>Hire someone and get them started, from one desk.</h1>
           <p>OmniDesk is a Windows app that joins your Gmail, LinkedIn, ClickUp and Slack.</p>
           <a class="magnet" href="https://github.com/Saad-GHub/OmniDesk/releases/latest" data-magnet>
             <span class="magnet-face"><span class="magnet-label">Download for Windows</span></span>
           </a>
-          <p class="fine">Opens the latest release on GitHub. Take <b>OmniDesk-Setup-2.0.0.exe</b>.</p>
+          <p class="fine">Free, for Windows 10 and 11. Take <b>OmniDesk-Setup-2.0.0.exe</b> from the latest release.</p>
         </div>
       </div>
     </section>
@@ -146,10 +161,21 @@
       </div>
       <div class="screen" id="screen" role="tabpanel" aria-labelledby="tab-home" data-tilt>
         <div class="screen-body">
-          <img src="img/home.webp" width="1600" height="900" loading="lazy" alt="The OmniDesk home screen with a card for each app, the items that need attention and your own ClickUp tasks.">
+          <img src="img/home.webp" width="1600" height="900" loading="lazy" decoding="async" alt="The OmniDesk home screen with a card for each app, the items that need attention and your own ClickUp tasks.">
         </div>
         <p class="screen-text"><span id="screen-text">Home shows what needs you first: new applicants, LinkedIn chats, urgent tasks and your own work.</span> <small>Real screens, sample data.</small></p>
       </div>
+    </section>
+
+    <section class="solid new" id="new" aria-labelledby="new-title">
+      <h2 id="new-title"><small>Version 2.0</small>What&rsquo;s new.</h2>
+      <ul class="whatsnew">
+        <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.4 3-5.2 6-5.2s5.4 1.8 6 5.2"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 13.9c1.6.6 2.7 2.4 3 5.1"/></svg></span><h3>Admin, manager, employee</h3><p>Admins change roles and reset passwords. Managers hire. Employees see their own tasks, chats and mail.</p></li>
+        <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7" ry="2.8"/><path d="M5 5.5v13c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-13M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/></svg></span><h3>One team, one set of data</h3><p>Candidates, new hires, checklists and jobs live in your SQL Server, so every computer shows the same thing.</p></li>
+        <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 10.5V16M8 7.6v.1M11.5 16v-3.2c0-1.4 1-2.3 2.2-2.3s2.3.9 2.3 2.3V16M11.5 10.5V16"/></svg></span><h3>LinkedIn for everyone</h3><p>Each person sees their own LinkedIn messages, invitations and job alerts, read from their Gmail.</p></li>
+        <li><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M7 10h.1M10.5 10h.1M14 10h.1M17.5 10h.1M8 14h8"/></svg></span><h3>Ctrl + K for everything</h3><p>Find any person, task or channel, or jump straight to &ldquo;New task&rdquo;, &ldquo;New email&rdquo; or &ldquo;Sync&rdquo;.</p></li>
+      </ul>
+      <p class="new-more"><a href="https://github.com/Saad-GHub/OmniDesk/releases/latest">Read the full release notes</a></p>
     </section>
 
     <section class="solid more" aria-labelledby="more-title">
@@ -194,7 +220,7 @@
         </g>
         <defs><g id="pc"><rect width="170" height="108" rx="10"/><rect class="glass" x="10" y="10" width="150" height="88" rx="4"/><path d="M68 108h34l6 24H62z"/><image href="logo.svg" x="60" y="29" width="50" height="50"/></g></defs>
         <use href="#pc" x="80" y="130"/><use href="#pc" x="80" y="340"/><use href="#pc" x="950" y="130"/><use href="#pc" x="950" y="340"/>
-        <text class="mid" x="165" y="290">Admin</text><text class="mid" x="165" y="500">Employee</text><text class="mid" x="1035" y="290">Employee</text><text class="mid" x="1035" y="500">Employee</text>
+        <text class="mid" x="165" y="290">Admin</text><text class="mid" x="165" y="500">Manager</text><text class="mid" x="1035" y="290">Employee</text><text class="mid" x="1035" y="500">Employee</text>
       </svg>
       <div class="safe">
         <div class="code-demo" aria-hidden="true">
@@ -203,7 +229,7 @@
         </div>
         <ul>
           <li><b>Two-step sign-in.</b> Turn it on with any authenticator app. Each code works once.</li>
-          <li><b>Admins and employees.</b> Only an admin can hire, change roles or see everyone&rsquo;s activity.</li>
+          <li><b>Three roles.</b> Admins run the team, managers hire, employees see their own work. Every action is checked by the app itself, not only hidden.</li>
           <li><b>Hashed passwords.</b> Nobody can read them, not even in the database. Five wrong tries lock the name for a while.</li>
           <li><b>Encrypted connections.</b> The keys to your Gmail or Slack are encrypted by Windows and stay on that computer.</li>
         </ul>
@@ -218,13 +244,14 @@
         <li><h3>Add your settings</h3><p>A small <b>.env</b> file holds your database details and app keys. The database guide makes the first part for you, and the <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/OAUTH_SETUP_GUIDE.md">app keys guide</a> covers all four apps.</p></li>
         <li><h3>Create the first account</h3><p>The first person to register becomes the admin. Everyone after that starts as an employee.</p></li>
       </ol>
+      <p class="manual"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.5h8l5 5v14H6z"/><path d="M14 2.5v5h5M9 13h7M9 17h5"/></svg><span>New to this? The <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/docs/OmniDesk-Setup-Manual.pdf">setup manual (PDF, 23 pages)</a> explains every step with pictures, from SQL Server to your first hire.</span></p>
       <div class="asks">
         <h2>Good to know first</h2>
         <div>
           <details open><summary>Why does Windows show a warning?</summary><p>The installer is not signed, so SmartScreen says the publisher is unknown. The full source code is public if you want to check it first.</p></details>
           <details><summary>Do I need all four apps?</summary><p>No. Add keys only for the ones you use. Candidates, notes, interviews and the activity log work without any of them.</p></details>
           <details><summary>Can it read my LinkedIn applicants directly?</summary><p>LinkedIn does not let small apps do that. OmniDesk reads the job alerts LinkedIn sends to your Gmail, so Gmail has to be connected too.</p></details>
-          <details><summary>Can several people use it together?</summary><p>Yes. Install it on each computer and use the same database address in each .env file. Each person has their own candidate board. The database computer has to be on.</p></details>
+          <details><summary>Can several people use it together?</summary><p>Yes. Install it on each computer and use the same database address in each .env file. Everyone who hires sees the same candidates and new hires, and changes reach the others within a minute. The database computer has to be on.</p></details>
           <details><summary>Is there a Mac, phone or browser version?</summary><p>No, only Windows.</p></details>
         </div>
       </div>
@@ -243,6 +270,15 @@
   </main>
 
   <footer class="solid foot">
+    <div class="foot-top">
+      <a class="wordmark" href="#start"><img src="logo.svg" alt="" width="26" height="26">OmniDesk</a>
+      <nav aria-label="More">
+        <a href="https://github.com/Saad-GHub/OmniDesk/releases/latest">Download 2.0</a>
+        <a href="setup.html">Database setup</a>
+        <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/docs/OmniDesk-Setup-Manual.pdf">Setup manual</a>
+        <a href="https://github.com/Saad-GHub/OmniDesk">Source on GitHub</a>
+      </nav>
+    </div>
     <p>OmniDesk is a student project by Devcubix. It is not affiliated with Google, LinkedIn, ClickUp or Slack. The people on this page are made up.</p>
   </footer>
 

@@ -101,13 +101,24 @@ onGlide(follow);
 
 // Cards and the big screen lean towards the pointer.
 const leaning = [screen, ...steps.map(step => step.card)];
+// At most once a frame, and only for the cards that are on screen.
+let leanAt = null;
 addEventListener('pointermove', event => {
   if (event.pointerType !== 'mouse' || reduced.matches) return;
-  for (const node of leaning) {
-    node.style.setProperty('--px', (event.clientX / innerWidth - 0.5).toFixed(3));
-    node.style.setProperty('--py', (event.clientY / innerHeight - 0.5).toFixed(3));
-  }
-});
+  const first = !leanAt;
+  leanAt = event;
+  if (first) requestAnimationFrame(() => {
+    const px = (leanAt.clientX / innerWidth - 0.5).toFixed(3);
+    const py = (leanAt.clientY / innerHeight - 0.5).toFixed(3);
+    leanAt = null;
+    for (const node of leaning) {
+      const box = node.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > innerHeight) continue;
+      node.style.setProperty('--px', px);
+      node.style.setProperty('--py', py);
+    }
+  });
+}, { passive: true });
 
 // ---------------------------------------------------------------- the hiring window
 const planButton = document.getElementById('plan-run');
@@ -200,3 +211,15 @@ new IntersectionObserver(([entry]) => {
   clearInterval(demoTimer);
   if (entry.isIntersecting && !reduced.matches) demoTimer = setInterval(tickCode, 100);
 }).observe(demo);
+
+// ---------------------------------------------------------------- menu on small windows
+const menu = document.querySelector('.menu');
+if (menu) {
+  menu.addEventListener('click', event => { if (event.target.closest('a')) menu.open = false; });
+  document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+}
+
+// The other screens load while nothing else is going on, so a tab shows at once.
+const warm = () => tabs.forEach(tab => { const img = new Image(); img.decoding = 'async'; img.src = `img/${tab.dataset.shot}.webp`; });
+if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 4000 }); else setTimeout(warm, 2500);

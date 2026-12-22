@@ -38,6 +38,7 @@
       <p>OmniDesk keeps accounts, candidates and the activity log in Microsoft SQL Server. You set it up once, on one Windows computer.</p>
       <p>Steps 1 to 6 are enough for one person. Do 7 as well if other computers in your office will use it.</p>
       <a class="start" href="#install-sql">Start with step 1</a>
+      <p class="pdf-note">Prefer paper? The <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/docs/OmniDesk-Setup-Manual.pdf">setup manual (PDF)</a> has every step, with pictures.</p>
     </section>
 
     <section data-step="1" id="install-sql">
@@ -109,7 +110,7 @@ DB_PASSWORD=</code></pre>
     <section data-step="6" id="account">
       <h2>Create the first account</h2>
       <p>Close OmniDesk if it is open and start it again, so it reads the file. Then register on the first screen.</p>
-      <p><b>The first account becomes the admin.</b> Create it yourself before anyone else gets the app. Everyone after you starts as an employee, and you can change that under Team &amp; activity.</p>
+      <p><b>The first account becomes the admin.</b> Create it yourself before anyone else gets the app. Everyone after you starts as an employee; you can make someone a manager or admin under Team &amp; activity.</p>
       <p>OmniDesk then shows a recovery code. Write it down, because it is how you get back in if you forget your password.</p>
     </section>
 
@@ -121,7 +122,7 @@ DB_PASSWORD=</code></pre>
       <p>Then, on <b>each other computer</b>, check that it can reach the database. Put the name in place of OFFICE-PC:</p>
       <pre data-copy><code>Test-NetConnection OFFICE-PC -Port 1433</code></pre>
       <p>When it says <b>TcpTestSucceeded : True</b>, install OmniDesk and do step 5 there with <b>On another computer</b> chosen. The database computer has to stay on while people work.</p>
-      <p class="aside">Everyone signs in with their own account. Each person has their own candidate board, and the admin sees the whole team and its activity.</p>
+      <p class="aside">Everyone signs in with their own account. Admins and managers share one candidate board, and admins see the whole team and its activity.</p>
     </section>
 
     <section data-step="8" id="backup">
@@ -146,6 +147,15 @@ DB_PASSWORD=</code></pre>
   </section>
 
   <footer class="solid foot">
+    <div class="foot-top">
+      <a class="wordmark" href="index.html"><img src="logo.svg" alt="" width="26" height="26">OmniDesk</a>
+      <nav aria-label="More">
+        <a href="https://github.com/Saad-GHub/OmniDesk/releases/latest">Download 2.0</a>
+        <a href="index.html">Home</a>
+        <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/docs/OmniDesk-Setup-Manual.pdf">Setup manual</a>
+        <a href="https://github.com/Saad-GHub/OmniDesk">Source on GitHub</a>
+      </nav>
+    </div>
     <p>OmniDesk is a student project by Devcubix. It is not affiliated with Microsoft.</p>
   </footer>
 
