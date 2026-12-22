@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const { apiJson, jsonBody } = require('./api');
 const { recordActivity } = require('./db');
-const { handle } = require('./ipc');
+const { handle, requirePermission } = require('./ipc');
 const { accessToken } = require('./accounts');
 
 const API = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
@@ -19,6 +19,7 @@ const eventLink = htmlLink => {
 };
 
 handle('calendar-create-event', async ({ title, start, durationMin, description, location, attendees, meet }) => {
+  await requirePermission('candidates.manage');
   const startsAt = new Date(start);
   const minutes = Math.min(Math.max(Number(durationMin) || 30, 5), 480);
   if (Number.isNaN(startsAt.getTime())) throw new Error('Choose a date and time for the event.');
@@ -47,6 +48,7 @@ handle('calendar-create-event', async ({ title, start, durationMin, description,
 });
 
 handle('calendar-cancel-event', async ({ eventId }) => {
+  await requirePermission('candidates.manage');
   if (!/^[a-z0-9_-]{5,1024}$/i.test(String(eventId || ''))) throw new Error('This calendar event is not valid.');
   const token = await accessToken('gmail');
   try {

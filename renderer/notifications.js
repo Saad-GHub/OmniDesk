@@ -1,7 +1,8 @@
 omniDefine('notifications', function (module, require) {
 // Notification lists: the bell's drawer and each provider page.
 const app = require('./app');
-const { empty, setActivePill } = require('./shared');
+const { empty, setActivePill, timeAgo } = require('./shared');
+const APP_NAMES = { linkedin: 'LinkedIn', clickup: 'ClickUp', slack: 'Slack', gmail: 'Gmail', omnidesk: 'OmniDesk', calendar: 'Calendar' };
 
 function createNotificationCard(item) {
   const row = document.createElement('div');
@@ -12,16 +13,24 @@ function createNotificationCard(item) {
   const title = document.createElement('strong');
   title.textContent = item.title;
   const detail = document.createElement('small');
-  detail.textContent = `${item.detail} · ${item.time}`;
+  const when = (item.at && timeAgo(item.at)) || item.time;
+  detail.textContent = item.detail;
+  if (when) {
+    const stamp = document.createElement('span');
+    stamp.className = 'nowrap';
+    stamp.textContent = ` · ${when}`;
+    detail.append(stamp);
+  }
+  if (item.at) detail.title = new Date(item.at).toLocaleString();
   copy.append(title, detail);
 
   const right = document.createElement('div');
   right.className = 'sub-row-actions';
-  right.append(app.makePill(item.app.toUpperCase(), `pill-${item.app}`));
+  right.append(app.makePill(APP_NAMES[item.app] || item.app, `pill-${item.app}`));
   if (item.unread) {
     const markBtn = document.createElement('button');
     markBtn.className = 'btn-text btn-sm';
-    markBtn.textContent = 'Read';
+    markBtn.textContent = 'Mark read';
     markBtn.addEventListener('click', () => {
       item.unread = false;
       app.saveWorkspace();

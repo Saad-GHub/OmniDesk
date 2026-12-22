@@ -23,7 +23,7 @@ test('pages only call channels that exist', () => {
 
 test('every handler checks who is signed in', () => {
   const open = new Set(['logout-user', 'open-external', 'get-update-status', 'check-for-updates', 'install-update']);
-  const guard = /requireUser|requireAdmin|confirmPassword|accessToken|accountsReply|changeUser|resumePath|listEmails/;
+  const guard = /requireUser|requireAdmin|requirePermission|confirmPassword|accessToken|accountsReply|changeUser|resumePath|listEmails/;
   for (const file of jsIn('main')) {
     for (const part of read(file).split(/\n(?=handle\()/).slice(1)) {
       const channel = part.match(/^handle\('([\w-]+)'/)[1];

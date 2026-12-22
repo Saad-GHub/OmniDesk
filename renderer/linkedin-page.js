@@ -1,7 +1,7 @@
 omniDefine('linkedin-page', function (module, require) {
 // LinkedIn page: message inbox and other hiring emails.
 const app = require('./app');
-const { icon, empty, openExternal, setActivePill } = require('./shared');
+const { icon, empty, openExternal, setActivePill, timeAgo } = require('./shared');
 
 let activeLinkedinMsgFilter = 'all';
 
@@ -13,6 +13,14 @@ function renderLinkedIn() {
   document.getElementById('li-stat-jobs').textContent = String(app.workspace.linkedinJobs.length);
   document.getElementById('li-stat-hired').textContent = String(app.workspace.hiredWorkers.length);
   document.getElementById('li-stat-workers').textContent = String(inPipeline);
+  const hiring = app.can('candidates.manage');
+  document.getElementById('li-stat-invites').textContent = String((app.workspace.linkedinAlerts || []).filter(a => a.kind === 'invitation').length);
+  document.getElementById('li-stat-mails').textContent = String((app.workspace.linkedinMails || []).filter(m => m.unread).length);
+  document.getElementById('li-stat-jobs-sub').textContent = hiring ? 'Taking applicants now' : 'At your company, to share';
+  document.getElementById('li-jobs-sub').textContent = hiring ? 'With their candidates and ClickUp project' : 'Know someone? Copy a job and send it to them';
+  document.getElementById('li-subtitle').textContent = hiring
+    ? 'Applicants, chats, notifications and mails from your LinkedIn emails'
+    : 'Your LinkedIn chats, notifications and mails, and the jobs open at your company';
 
   const connPill = document.getElementById('linkedin-conn-pill');
   const liConnected = app.accounts.linkedin?.connected;
@@ -40,9 +48,10 @@ function renderLinkedIn() {
       const titleWrap = document.createElement('div');
       titleWrap.className = 'expand-title-wrap';
       const title = document.createElement('strong');
-      title.textContent = `${msg.sender} · ${msg.role}`;
+      title.textContent = msg.role && msg.role !== 'LinkedIn message' ? `${msg.sender} · ${msg.role}` : msg.sender;
       const sub = document.createElement('small');
-      sub.textContent = `${msg.preview} (${msg.time})`;
+      const when = (msg.receivedAt && timeAgo(msg.receivedAt)) || msg.time;
+      sub.textContent = when ? `${msg.preview} · ${when}` : msg.preview;
       titleWrap.append(title, sub);
 
       const right = document.createElement('div');
@@ -100,6 +109,7 @@ function renderLinkedIn() {
       hireBtn.type = 'button';
       hireBtn.className = 'btn-primary btn-sm';
       hireBtn.textContent = 'Hire';
+      hireBtn.hidden = !app.can('hiring.run');
       hireBtn.addEventListener('click', () => {
         app.openPipelineModal({
           name: msg.sender,
@@ -141,13 +151,19 @@ function renderLinkedIn() {
       const info = document.createElement('div');
       info.className = 'sub-row-info';
       const title = document.createElement('strong');
-      title.textContent = `${cand.name}${cand.email ? ` <${cand.email}>` : ''}`;
+      title.textContent = cand.name;
+      if (cand.email) {
+        const mail = document.createElement('span');
+        mail.className = 'row-meta';
+        mail.textContent = cand.email;
+        title.append(' ', mail);
+      }
       const sub = document.createElement('small');
-      sub.textContent = `${cand.role} · ${cand.snippet || ''}`;
+      sub.textContent = [cand.role, cand.snippet].filter(Boolean).join(' · ');
       info.append(title, sub);
       const actions = document.createElement('div');
       actions.className = 'sub-row-actions';
-      if (app.role === 'Admin') {
+      if (app.can('hiring.run')) {
         const btn = document.createElement('button');
         btn.className = 'btn-primary btn-sm';
         btn.textContent = 'Hire';

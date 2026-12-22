@@ -16,6 +16,7 @@ require('./main/workspace');
 require('./main/accounts');
 require('./main/gmail');
 require('./main/calendar');
+require('./main/identity-check');
 require('./main/clickup');
 require('./main/slack');
 require('./main/access-requests');

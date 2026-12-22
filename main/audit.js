@@ -1,5 +1,6 @@
 // Activity log: search, filters, paging and CSV export.
-// Admins see everyone's activity; employees only see their own.
+// Admins see everyone's activity; Managers and Employees only see their own.
+const { can } = require('../roles');
 const { dialog } = require('electron');
 const fs = require('fs');
 const { toCsv } = require('../csv');
@@ -17,7 +18,7 @@ function buildFilter(user, { search, username, category, from, to }) {
   const where = [];
   const params = {};
   const add = (condition, name, type, value) => { where.push(condition); params[name] = [type, value]; };
-  if (user.role !== 'Admin') add('UserID = @userId', 'userId', sql.Int, user.id);
+  if (!can(user.role, 'audit.all')) add('UserID = @userId', 'userId', sql.Int, user.id);
   else if (username) add('Username = @username', 'username', sql.VarChar, String(username).slice(0, 50));
   if (category) add('Category = @category', 'category', sql.VarChar, String(category).slice(0, 30));
   if (String(search || '').trim()) {

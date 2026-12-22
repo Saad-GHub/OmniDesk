@@ -44,6 +44,8 @@ BEGIN
         Details NVARCHAR(500) NULL,
         CreatedAt DATETIME DEFAULT GETDATE()
     );
+    CREATE INDEX IX_ActivityLogs_CreatedAt ON ActivityLogs (CreatedAt DESC);
+    CREATE INDEX IX_ActivityLogs_User ON ActivityLogs (UserID, CreatedAt DESC);
 END
 GO
 
@@ -89,5 +91,31 @@ BEGIN
         CONSTRAINT FK_AccessRequests_Users FOREIGN KEY (RequesterID) REFERENCES Users (UserID)
     );
     CREATE INDEX IX_AccessRequests_Open ON AccessRequests (Provider, Status, CreatedAt DESC);
+END
+GO
+
+-- Team data shared by everyone who hires (new hires, jobs, onboarding checklist and more).
+IF OBJECT_ID('dbo.TeamItems', 'U') IS NULL
+BEGIN
+    CREATE TABLE TeamItems (
+        Kind VARCHAR(20) NOT NULL,
+        ItemID NVARCHAR(100) NOT NULL,
+        Data NVARCHAR(MAX) NOT NULL,
+        UpdatedBy INT NULL,
+        UpdatedAt DATETIME NOT NULL CONSTRAINT DF_TeamItems_UpdatedAt DEFAULT GETDATE(),
+        CONSTRAINT PK_TeamItems PRIMARY KEY (Kind, ItemID)
+    );
+END
+GO
+
+-- Failed sign-ins per username, so a lock survives closing OmniDesk and holds on every PC.
+IF OBJECT_ID('dbo.LoginLimits', 'U') IS NULL
+BEGIN
+    CREATE TABLE LoginLimits (
+        LimitKey NVARCHAR(120) NOT NULL PRIMARY KEY,
+        Failures INT NOT NULL,
+        LockedUntilMs BIGINT NOT NULL CONSTRAINT DF_LoginLimits_Locked DEFAULT 0,
+        UpdatedAt DATETIME NOT NULL CONSTRAINT DF_LoginLimits_UpdatedAt DEFAULT GETDATE()
+    );
 END
 GO

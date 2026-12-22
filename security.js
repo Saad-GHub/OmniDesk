@@ -29,7 +29,7 @@ function isSessionValid(record, row, now = Date.now()) {
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 }
 
-/** In-memory per-username lockout with exponential back-off. */
+/** Per-username lockout with exponential back-off; main/auth-ipc.js also keeps it in SQL Server. */
 function createLoginLimiter({ maxFreeAttempts = MAX_FREE_ATTEMPTS, baseLockMs = BASE_LOCK_MS, maxLockMs = MAX_LOCK_MS } = {}) {
   const entries = new Map();
   const keyOf = username => String(username || '').trim().toLowerCase();
@@ -53,7 +53,20 @@ function createLoginLimiter({ maxFreeAttempts = MAX_FREE_ATTEMPTS, baseLockMs = 
     },
     recordSuccess(username) {
       entries.delete(keyOf(username));
-    }
+    },
+    /** The saved state of a key, for keeping it in the database. */
+    entryOf(username) {
+      const entry = entries.get(keyOf(username));
+      return entry ? { ...entry } : null;
+    },
+    /** Puts back a state read from the database (newer failures here are kept). */
+    restore(username, saved) {
+      const key = keyOf(username);
+      const entry = entries.get(key);
+      if (!saved) return;
+      if (!entry || saved.failures > entry.failures) entries.set(key, { failures: Number(saved.failures) || 0, lockedUntil: Number(saved.lockedUntil) || 0 });
+    },
+    keyOf
   };
 }
 

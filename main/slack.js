@@ -2,7 +2,7 @@
 // creating, joining and leaving channels.
 const { apiJson, jsonBody, collectPages, mapLimit, isMissingScope } = require('./api');
 const { recordActivity } = require('./db');
-const { handle, requireUser } = require('./ipc');
+const { handle, requireUser, requirePermission } = require('./ipc');
 const { accessToken, requireSaved, markSynced } = require('./accounts');
 const { parseChannelRef } = require('./slack-link');
 const { createRequest, listRequests, openRequest, finishRequest } = require('./access-requests');
@@ -235,7 +235,7 @@ handle('slack-post-message', async ({ channelId, text, threadTs }) => {
 });
 
 handle('slack-create-channel', async ({ name, isPrivate }) => {
-  requireUser();
+  await requirePermission('slack.channel.create');
   // Slack allows lowercase letters, numbers, hyphens and underscores, up to 80 characters.
   const clean = String(name || '').trim().toLowerCase().replace(/^#/, '').replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
   if (!clean) throw new Error('Channel name needs at least one letter or number.');

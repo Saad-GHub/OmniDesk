@@ -48,8 +48,10 @@ function alertKind(subject, snippet) {
   const text = `${subject} ${snippet}`.toLowerCase();
   if (/wants? to connect|waiting for your response|invitation|invited you|accept .* connection|connect with/.test(text)) return 'invitation';
   if (/viewed your profile|getting noticed|profile views?|appeared in \d+ searches|who.s viewed/.test(text)) return 'profile';
+  if (/mentioned you|tagged you|commented on|replied to your comment|reacted to|liked your|reposted your|shared your post|celebrated your/.test(text)) return 'activity';
   if (/job alert|jobs? (?:for you|you may|matching)|new jobs?|is hiring|recommended jobs?/.test(text)) return 'job';
-  if (/you may know|endorse|congratulate|work anniversary|birthday/.test(text)) return 'network';
+  if (/you may know|endorse|congratulate|work anniversary|birthday|new position|started a new/.test(text)) return 'network';
+  if (/newsletter|digest|top posts?|trending|linkedin news|weekly|learning|course|this week on linkedin/.test(text)) return 'news';
   return 'notification';
 }
 
@@ -69,6 +71,8 @@ function classifyLinkedInEmail(email) {
     threadId: email.threadId || email.id,
     receivedAt: email.date || '',
     unread: Boolean(email.unread),
+    from,
+    labels: Array.isArray(email.labels) ? email.labels : [],
     subject,
     snippet
   };

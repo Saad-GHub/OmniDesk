@@ -158,19 +158,22 @@ async function readEmail(email) {
 }
 
 function row(email) {
-  const isLinkedIn = /linkedin/i.test(email.from);
+  const sender = senderName(email.from);
+  // No "LinkedIn" pill when the sender's name already says LinkedIn.
+  const isLinkedIn = /linkedin/i.test(email.from) && !/linkedin/i.test(sender);
+  const hiringMail = HIRING_RE.test(`${email.subject} ${email.snippet}`);
   return h('article', { class: `gmail-message gmail-row${email.unread ? ' unread' : ''}` },
     h('div', { class: 'gmail-message-copy clickable-row', role: 'button', tabindex: '0', on: { click: () => readEmail(email) } },
       h('div', { class: 'gmail-row-top' },
-        h('span', { class: 'gmail-from', text: senderName(email.from) }),
-        isLinkedIn ? h('span', { class: 'pill pill-linkedin', text: 'LinkedIn' }) : HIRING_RE.test(`${email.subject} ${email.snippet}`) ? h('span', { class: 'pill pill-pending', text: 'Hiring' }) : null),
+        h('span', { class: 'gmail-from', text: sender }),
+        hiringMail ? h('span', { class: 'pill pill-pending', text: 'Hiring' }) : isLinkedIn ? h('span', { class: 'pill pill-linkedin', text: 'LinkedIn' }) : null),
       h('strong', { text: email.subject }),
       h('p', { text: email.snippet })
     ),
     h('div', { class: 'gmail-row-side' },
       h('time', { text: timeAgo(email.date) }),
       h('div', { class: 'gmail-row-actions' },
-        h('button', { class: 'icon-btn icon-btn-sm', title: 'Add as candidate', 'aria-label': 'Add as candidate', on: { click: () => toCandidate(email) } }, icon('user-round-plus')),
+        hiringMail && omni().can('candidates.manage') ? h('button', { class: 'icon-btn icon-btn-sm', title: 'Add as candidate', 'aria-label': 'Add as candidate', on: { click: () => toCandidate(email) } }, icon('user-round-plus')) : null,
         h('button', { class: 'icon-btn icon-btn-sm', title: 'Create ClickUp task', 'aria-label': 'Create ClickUp task', on: { click: () => toTask(email) } }, icon('list-plus')),
         h('button', { class: 'icon-btn icon-btn-sm', title: 'Open in Gmail', 'aria-label': 'Open in Gmail', on: { click: () => openExternal(gmailUrl(email.threadId || email.id)) } }, icon('external-link'))
       )
@@ -198,7 +201,7 @@ function render() {
   else if (loading && !emails.length) list.replaceChildren(skeleton(5, 'Loading your inbox…'));
   else if (error) list.replaceChildren(empty(error));
   else if (!emails.length) list.replaceChildren(empty('No emails match this view.'));
-  else list.replaceChildren(...emails.map(row));
+  else list.replaceChildren(...[...emails].sort((a, b) => (Date.parse(b.date) || 0) - (Date.parse(a.date) || 0)).map(row));
 }
 
 function bind() {
@@ -226,5 +229,5 @@ function bind() {
   });
 }
 
-module.exports = { bind, render, composeEmail, onSyncAll: () => { if (connected()) load(query); } };
+module.exports = { bind, render, composeEmail, readEmail, onSyncAll: () => { if (connected()) load(query); } };
 });

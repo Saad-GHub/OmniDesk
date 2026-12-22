@@ -10,7 +10,7 @@
 
     /* ---------- Left: brand showcase ---------- */
     .auth-hero {
-      position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+      position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start;
       padding: 44px 52px; border-right: 1px solid var(--stroke);
       background:
         radial-gradient(620px 420px at 15% 10%, color-mix(in oklab, var(--accent-blue) 26%, transparent), transparent 70%),
@@ -53,17 +53,18 @@
     .flow-node .brand-svg { width: 26px; height: 26px; padding: 4px; border-radius: 8px; background: var(--panel); border: 1px solid var(--stroke); }
     .flow-arrow { color: var(--faint); width: 16px; height: 16px; }
 
-    .hero-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .hero-copy { margin-top: auto; }
+    .hero-features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 56px; margin-bottom: auto; }
     .hero-feature { padding: 14px; border-radius: 12px; border: 1px solid var(--stroke); background: color-mix(in oklab, var(--panel-raised) 70%, transparent); backdrop-filter: blur(6px); }
     .hero-feature svg { width: 18px; height: 18px; color: var(--accent-blue); margin-bottom: 10px; }
     .hero-feature strong { display: block; font-size: 14px; font-weight: 600; }
-    .hero-feature span { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+    .hero-feature span { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); text-wrap: balance; }
 
     /* ---------- Right: form ---------- */
     .auth-side { display: grid; place-items: center; padding: 40px 28px; position: relative; }
     .auth-theme { position: absolute; top: 20px; right: 20px; }
     .auth-box { width: min(380px, 100%); animation: omnidesk-fade-up .4s var(--ease); }
-    .auth-mark { width: 48px; height: 48px; margin-bottom: 22px; display: none; }
+    .auth-mark { width: 48px; height: 48px; margin-bottom: 22px; display: none; border-radius: 12px; overflow: hidden; }
     .auth-mark img { width: 100%; height: 100%; object-fit: contain; }
     .auth-box h2 { font-size: 26px; font-weight: 650; letter-spacing: -.035em; color: var(--text); }
     .auth-box .auth-sub { color: var(--muted); font-size: 14.5px; margin: 6px 0 28px; }
@@ -106,6 +107,10 @@
     .success-msg { color: var(--success); background: color-mix(in oklab, var(--success) 10%, transparent); border: 1px solid color-mix(in oklab, var(--success) 28%, transparent); font-weight: 550; }
     .error-msg[style*="block"], .success-msg[style*="block"] { display: flex !important; }
     .error-msg svg, .success-msg svg { width: 16px; height: 16px; flex-shrink: 0; }
+    .error-msg { margin: 0 0 12px; }
+    .auth-box input[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in oklab, var(--danger) 16%, transparent); }
+    .input-wrap:has(input[aria-invalid="true"]) > svg:first-child { color: var(--danger); }
+    html, body { overflow-x: hidden; }
 
     .auth-foot { margin-top: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--faint); font-size: 13px; }
     .auth-foot svg { width: 13px; height: 13px; }
@@ -195,7 +200,7 @@
         <label class="field">
           <span>Password</span>
           <div class="input-wrap">
-            <i data-lucide="lock"></i>
+            <i data-lucide="key-round"></i>
             <input type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password">
             <button type="button" class="peek-btn" data-peek="login-password" aria-label="Show password"><i data-lucide="eye"></i></button>
           </div>
@@ -216,11 +221,11 @@
           </div>
         </label>
         <label class="remember-row"><input type="checkbox" id="login-remember"> <span>Keep me signed in on this PC</span></label>
-        <button class="btn-primary" id="btn-login">Secure Login</button>
-        <div class="error-msg" id="login-error"><i data-lucide="circle-alert"></i><span id="login-error-text">Wrong username or password. Please try again.</span></div>
+        <div class="error-msg" id="login-error" role="alert"><i data-lucide="circle-alert"></i><span id="login-error-text">Wrong username or password. Please try again.</span></div>
+        <button class="btn-primary" id="btn-login">Sign in</button>
         <button type="button" class="link-btn" id="show-reset">Forgot password?</button>
-        <div class="auth-divider">New to OmniDesk?</div>
-        <p class="toggle-link" id="show-signup">New team member? <b>Create an account</b></p>
+        <div class="auth-divider">or</div>
+        <p class="toggle-link" id="show-signup">New to OmniDesk? <b>Create an account</b></p>
       </div>
 
       <!-- SIGN UP FORM -->
@@ -244,10 +249,10 @@
           <div class="strength" id="signup-strength" data-score="0"><i></i><i></i><i></i><i></i></div>
           <small class="field-hint" id="signup-hint">At least 8 characters, with a letter and a number.</small>
         </label>
-        <button class="btn-primary" id="btn-signup">Register Account</button>
-        <div class="error-msg" id="signup-error"><i data-lucide="circle-alert"></i><span id="signup-error-text">Registration failed. Username may exist.</span></div>
-        <div class="auth-divider">Already a member?</div>
-        <p class="toggle-link" id="show-login"><b>Back to Login</b></p>
+        <div class="error-msg" id="signup-error" role="alert"><i data-lucide="circle-alert"></i><span id="signup-error-text">Registration failed. Username may exist.</span></div>
+        <button class="btn-primary" id="btn-signup">Create account</button>
+        <div class="auth-divider">or</div>
+        <p class="toggle-link" id="show-login">Already have an account? <b>Sign in</b></p>
       </div>
 
       <!-- RESET PASSWORD FORM -->
@@ -276,9 +281,9 @@
             <button type="button" class="peek-btn" data-peek="reset-password" aria-label="Show password"><i data-lucide="eye"></i></button>
           </div>
         </label>
-        <button class="btn-primary" id="btn-reset">Reset Password</button>
-        <div class="error-msg" id="reset-error"><i data-lucide="circle-alert"></i><span id="reset-error-text"></span></div>
-        <button type="button" class="link-btn" id="reset-back">Back to Login</button>
+        <div class="error-msg" id="reset-error" role="alert"><i data-lucide="circle-alert"></i><span id="reset-error-text"></span></div>
+        <button class="btn-primary" id="btn-reset">Reset password</button>
+        <button type="button" class="link-btn" id="reset-back">Back to sign in</button>
       </div>
 
       <!-- RECOVERY CODE (shown once) -->

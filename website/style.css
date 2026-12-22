@@ -60,8 +60,12 @@ h1 .word > span { display: inline-block; animation: rise .9s calc(var(--i) * 55m
 /* ---------- The card in the middle of each loop. --in, --out and .on come from page.js ---------- */
 .card-spot { position: absolute; left: 73.5%; top: 50%; width: 350px; transform: translate(-50%, -50%); perspective: 1100px; }
 .card { padding: 22px 24px 24px; background: #fff; border-radius: 20px; font-size: 16px; line-height: 1.42; box-shadow: 0 2px 0 #cfdbe1, 0 44px 60px -30px rgb(4 40 58 / .6);
-  opacity: calc(1 - var(--in, 0) * .9 - var(--out, 0) * .9);
-  transform: translate3d(0, 0, calc(var(--in, 0) * -900px + var(--out, 0) * 300px)) rotateY(calc(var(--in, 0) * 80deg - var(--out, 0) * 60deg + var(--px, 0) * 14deg)) rotateX(calc(var(--py, 0) * -12deg)); }
+  /* Comes up and fades in, leaves upwards and fades out; only a slight lean towards the pointer. */
+  opacity: clamp(0, 1 - var(--in, 0) * 1.6 - var(--out, 0) * 1.6, 1);
+  transform: translate3d(0, calc(var(--in, 0) * 70px - var(--out, 0) * 50px), 0) scale(calc(1 - var(--in, 0) * .06 - var(--out, 0) * .04)) rotateY(calc(var(--px, 0) * 6deg)) rotateX(calc(var(--py, 0) * -5deg));
+  will-change: transform, opacity; }
+/* The words of a step fade with its card, so they never slide under the header still showing. */
+.live .scene-step:not(.hero):not(.last) .copy { opacity: clamp(0, 1 - var(--in, 0) * 1.4 - var(--out, 0) * 1.8, 1); transform: translateY(calc(var(--in, 0) * 40px - var(--out, 0) * 30px)); will-change: transform, opacity; }
 .card p, .card h3, .card ul, .card ol { margin-top: 12px; }
 .card .card-top { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--blue-deep); }
 .who { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-soft); line-height: 1.3; }

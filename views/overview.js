@@ -1,6 +1,6 @@
 omniDefine('overview', function (module, require) {
 // Home page additions: "Needs your attention" feed and the hiring-pipeline stage bar.
-const { h, icon, brand, timeAgo } = require('./shared');
+const { h, icon, brand, timeAgo, openExternal } = require('./shared');
 const { upcomingInterviews, fmtTime } = require('./candidate');
 
 const ws = () => window.omni.workspace;
@@ -11,14 +11,15 @@ function attentionItems() {
   const w = ws();
   const omni = window.omni;
   const items = [];
+  const hiring = omni.can('candidates.manage'); // Employees see their own work, not hiring
 
   const tomorrow = Date.now() + 24 * 3600 * 1000;
-  upcomingInterviews().filter(({ interview }) => new Date(interview.startsAt) < tomorrow).slice(0, 3).forEach(({ candidate, interview }) => items.push({
+  if (hiring) upcomingInterviews().filter(({ interview }) => new Date(interview.startsAt) < tomorrow).slice(0, 3).forEach(({ candidate, interview }) => items.push({
     app: 'linkedin', title: `Interview: ${candidate.name}`, sub: `${fmtTime(interview.startsAt)} · ${interview.kind}`,
     action: 'Open', run: () => window.omniViews.openCandidate(candidate.id)
   }));
 
-  (w.candidates || []).filter(c => (c.stage || 'new') === 'new').slice(0, 4).forEach(c => items.push({
+  if (hiring) (w.candidates || []).filter(c => (c.stage || 'new') === 'new').slice(0, 4).forEach(c => items.push({
     app: 'linkedin', title: `Review applicant: ${c.name}`, sub: `${c.jobTitle || 'No job'} · ${timeAgo(c.receivedAt || c.createdAt)}`,
     action: 'Review', run: () => { omni.switchTab('linkedin'); window.omniViews.openCandidate(c.id); }
   }));
@@ -28,12 +29,17 @@ function attentionItems() {
     action: 'Open', run: () => omni.switchTab('linkedin')
   }));
 
+  (w.linkedinAlerts || []).filter(a => a.unread && ['invitation', 'activity'].includes(a.kind)).slice(0, 2).forEach(a => items.push({
+    app: 'linkedin', title: a.title, sub: `${a.kind === 'invitation' ? 'LinkedIn invitation' : 'On LinkedIn'} · ${timeAgo(a.receivedAt)}`,
+    action: 'Open', run: () => openExternal(a.kind === 'invitation' ? 'https://www.linkedin.com/mynetwork/invitation-manager/' : 'https://www.linkedin.com/notifications/')
+  }));
+
   (w.clickupTasks || []).filter(t => t.status !== 'completed' && ['urgent', 'high'].includes(String(t.priority || '').toLowerCase())).slice(0, 3).forEach(t => items.push({
     app: 'clickup', title: `${{ urgent: 'Urgent', high: 'High priority' }[String(t.priority).toLowerCase()]}: ${t.title}`, sub: `${t.project} · ${t.assignees?.length ? t.assignees.join(', ') : 'Unassigned'}`,
     action: 'Open', run: () => window.omniViews.openTaskDetail(t.id)
   }));
 
-  (w.hiredWorkers || []).filter(wk => (wk.checklist || []).some(s => !s.done)).slice(0, 3).forEach(wk => {
+  if (hiring) (w.hiredWorkers || []).filter(wk => (wk.checklist || []).some(s => !s.done)).slice(0, 3).forEach(wk => {
     const left = wk.checklist.filter(s => !s.done).length;
     items.push({
       app: 'slack', title: `Finish onboarding: ${wk.name}`, sub: `${left} checklist step${left > 1 ? 's' : ''} left · ${wk.slackChannel || 'not in Slack yet'}`,
@@ -41,7 +47,7 @@ function attentionItems() {
     });
   });
 
-  if ((w.detectedCandidates || []).length) {
+  if (hiring && (w.detectedCandidates || []).length) {
     items.push({
       app: 'gmail', title: `${w.detectedCandidates.length} hiring email${w.detectedCandidates.length > 1 ? 's' : ''} in Gmail`, sub: 'Applications and CVs sent outside LinkedIn',
       action: 'View', run: () => omni.switchTab('gmail')
@@ -69,7 +75,7 @@ function renderAttention() {
     count.className = `pill ${items.length ? 'pill-pending' : 'pill-live'}`;
   }
   if (!items.length) {
-    box.replaceChildren(h('div', { class: 'all-clear' }, icon('party-popper'), h('strong', { text: 'All caught up' }), h('small', { text: 'No new applicants, messages or urgent tasks right now.' })));
+    box.replaceChildren(h('div', { class: 'all-clear' }, icon('party-popper'), h('strong', { text: 'All caught up' }), h('small', { text: window.omni.can('candidates.manage') ? 'No new applicants, messages or urgent tasks right now.' : 'No new LinkedIn chats or urgent tasks right now.' })));
     return;
   }
   const shown = showAll ? items : items.slice(0, SHORT_LIST);
@@ -89,17 +95,26 @@ function renderStageBar() {
   const w = ws();
   const cands = w.candidates || [];
   const count = id => cands.filter(c => (c.stage || 'new') === id).length;
+  const hires = w.hiredWorkers || [];
   const stages = [
     { label: 'New', value: count('new'), tone: 'blue' },
     { label: 'Shortlisted', value: count('shortlisted'), tone: 'blue' },
     { label: 'Interview', value: count('interview'), tone: 'violet' },
     { label: 'Offer', value: count('offer'), tone: 'violet' },
-    { label: 'Hired', value: count('hired') + (w.hiredWorkers || []).filter(x => !cands.some(c => c.name === x.name)).length, tone: 'green' },
-    { label: 'In ClickUp', value: (w.hiredWorkers || []).length, tone: 'amber' },
-    { label: 'In Slack', value: (w.hiredWorkers || []).filter(x => x.slackChannel).length, tone: 'rose' }
+    { label: 'Hired', value: count('hired') + hires.filter(x => !cands.some(c => c.name === x.name)).length, tone: 'green' }
   ];
   const max = Math.max(1, ...stages.map(s => s.value));
-  bar.replaceChildren(...stages.map((s, i) => h('button', { class: `stage tone-${s.tone}`, title: `${s.label}: ${s.value}`, on: { click: () => window.omni.switchTab(i < 5 ? 'linkedin' : i === 5 ? 'clickup' : 'slack') } },
+  const onboarding = hires.filter(x => (x.checklist || []).some(step => !step.done)).length;
+  const summary = document.getElementById('home-hire-summary');
+  if (summary) {
+    const fact = (glyph, text) => h('span', { class: 'hire-fact' }, icon(glyph, 'mini-icon'), h('span', { text }));
+    summary.replaceChildren(
+      fact('users', `${cands.filter(c => !['hired', 'rejected'].includes(c.stage || 'new')).length} in the pipeline`),
+      fact('square-check-big', `${hires.filter(x => x.checklist?.find(s => s.label === 'Added to ClickUp')?.done).length} on ClickUp tasks`),
+      fact('hash', `${hires.filter(x => x.slackChannel).length} in Slack`),
+      fact('list-checks', `${onboarding} still onboarding`));
+  }
+  bar.replaceChildren(...stages.map(s => h('button', { class: `stage tone-${s.tone}`, title: `${s.label}: ${s.value}`, on: { click: () => window.omni.switchTab('linkedin') } },
     h('span', { class: 'stage-value', text: String(s.value) }),
     h('span', { class: 'stage-label', text: s.label }),
     h('span', { class: 'stage-meter' }, h('i', { style: `width:${Math.round((s.value / max) * 100)}%` }))

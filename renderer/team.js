@@ -27,7 +27,7 @@ function logRow(item) {
   return h('div', { class: 'sub-row' },
     h('div', { class: 'sub-row-info' },
       h('strong', { text: `${item.ActionTitle} · ${item.Username || 'system'}` }),
-      h('small', { text: [item.Details, item.CreatedAt && new Date(item.CreatedAt).toLocaleString()].filter(Boolean).join(' · ') })),
+      h('small', { title: item.CreatedAt ? new Date(item.CreatedAt).toLocaleString() : '', text: [item.Details, item.CreatedAt && timeAgo(item.CreatedAt)].filter(Boolean).join(' · ') })),
     app.makePill(...logPill(item)));
 }
 
@@ -41,6 +41,7 @@ async function loadLogs() {
     el('audit-page').textContent = `Page ${page + 1} of ${pages}`;
     el('audit-prev').disabled = page === 0;
     el('audit-next').disabled = page >= pages - 1;
+    el('audit-pager').hidden = pages <= 1;
     list.replaceChildren(...(result.rows.length ? result.rows.map(logRow) : [empty('No activity matches these filters.')]));
   } catch (error) {
     list.replaceChildren(empty(`Could not load the activity log: ${app.readableError(error)}`));
@@ -99,7 +100,7 @@ function resetPassword(user) {
 }
 
 function adminControls(user) {
-  const role = h('select', { class: 'select-sm', 'aria-label': `Role of ${user.Username}` }, ['Employee', 'Admin'].map(r => h('option', { value: r, text: r })));
+  const role = h('select', { class: 'select-sm', 'aria-label': `Role of ${user.Username}` }, ['Employee', 'Manager', 'Admin'].map(r => h('option', { value: r, text: r })));
   role.value = user.Role;
   role.addEventListener('change', () => change('admin-set-role', { userId: user.UserID, role: role.value }, `${user.Username} is now ${role.value}`));
   return [
@@ -119,10 +120,10 @@ function userRow(user) {
   ].filter(Boolean).join(' · ');
   return h('div', { class: `sub-row${user.IsActive ? '' : ' is-off'}` },
     avatar(user.Username, 'sm'),
-    h('div', { class: 'sub-row-info grow' }, h('strong', { text: user.isSelf ? `${user.Username} (you)` : user.Username }), h('small', { text: notes })),
+    h('div', { class: 'sub-row-info grow' }, h('strong', {}, user.Username, user.isSelf ? h('span', { class: 'you-tag', text: 'You' }) : null), h('small', { text: notes })),
     h('div', { class: 'sub-row-actions' },
       user.IsActive ? null : app.makePill('Off', 'pill-pending'),
-      app.role === 'Admin' && !user.isSelf ? adminControls(user) : app.makePill(user.Role || 'Employee', user.Role === 'Admin' ? 'pill-hired' : 'pill-linkedin')));
+      app.can('team.manage') && !user.isSelf ? adminControls(user) : app.makePill(user.Role || 'Employee', { Admin: 'pill-hired', Manager: 'pill-in-progress' }[user.Role] || 'pill-linkedin')));
 }
 
 async function loadTeam() {
@@ -132,7 +133,7 @@ async function loadTeam() {
     list.replaceChildren(...(users.length ? users.map(userRow) : [empty('No team users found.')]));
     const select = el('audit-user');
     const selected = select.value;
-    select.hidden = app.role !== 'Admin';
+    select.hidden = !app.can('audit.all');
     select.replaceChildren(h('option', { value: '', text: 'Everyone' }), ...users.map(u => h('option', { value: u.Username, text: u.Username })), h('option', { value: 'system', text: 'system' }));
     select.value = selected;
   } catch (error) {

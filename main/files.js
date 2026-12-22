@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const state = require('./state');
-const { handle, requireUser } = require('./ipc');
+const { handle, requireUser, requirePermission } = require('./ipc');
 
 const RESUME_TYPES = ['pdf', 'doc', 'docx'];
 const MAX_RESUME_BYTES = 10 * 1024 * 1024;
@@ -17,7 +17,7 @@ function resumePath(file) {
 }
 
 handle('resume-attach', async () => {
-  requireUser();
+  await requirePermission('candidates.manage');
   const { canceled, filePaths } = await dialog.showOpenDialog(state.mainWindow, {
     title: 'Choose a resume', properties: ['openFile'], filters: [{ name: 'Resume', extensions: RESUME_TYPES }]
   });
@@ -34,6 +34,7 @@ handle('resume-attach', async () => {
 });
 
 handle('resume-open', async ({ file }) => {
+  await requirePermission('candidates.manage');
   const target = resumePath(file);
   if (!fs.existsSync(target)) throw new Error('This resume is not on this PC. It may have been added on another computer.');
   const problem = await shell.openPath(target);
@@ -42,6 +43,7 @@ handle('resume-open', async ({ file }) => {
 });
 
 handle('resume-remove', async ({ file }) => {
+  await requirePermission('candidates.manage');
   fs.rmSync(resumePath(file), { force: true });
   return { removed: true };
 });

@@ -31,6 +31,9 @@
   document.querySelectorAll('.clickable-card[data-jump]').forEach(card => {
     card.addEventListener('click', () => app.switchTab(card.getAttribute('data-jump')));
   });
+  document.querySelectorAll('[data-jump-btn]').forEach(button => {
+    button.addEventListener('click', () => app.switchTab(button.dataset.jumpBtn));
+  });
   // Cards and rows that act as buttons also work from the keyboard.
   document.addEventListener('keydown', event => {
     if ((event.key !== 'Enter' && event.key !== ' ') || !event.target.matches?.('[role="button"]:not(button)')) return;
@@ -58,5 +61,8 @@
     omniRequire('./renderer/security').load();
     sync.start();
     accounts.refreshProfiles();
+    // Hires, jobs and candidates are shared: pick up what teammates saved.
+    setInterval(() => app.refreshTeamData(), 60 * 1000);
+    window.addEventListener('focus', () => app.refreshTeamData());
   });
 })();

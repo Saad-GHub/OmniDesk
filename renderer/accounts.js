@@ -17,10 +17,12 @@ function setFeedback(message, isError = false) {
 function apply(result) {
   app.accounts = result.accounts || {};
   app.role = result.role || 'Employee';
+  app.permissions = result.permissions || [];
+  app.roleInfo = result.roleInfo || '';
   app.username = result.username || '';
-  const isAdmin = app.role === 'Admin';
-  document.getElementById('rbac-access-pill').textContent = isAdmin ? 'You are an admin' : 'View only';
-  document.getElementById('btn-quick-onboard').hidden = !isAdmin;
+  document.getElementById('rbac-access-pill').textContent = { Admin: 'You are an Admin', Manager: 'You are a Manager' }[app.role] || 'You are an Employee';
+  document.getElementById('btn-quick-onboard').hidden = !app.can('hiring.run');
+  app.applyPermissions();
 
   const preferred = ['gmail', 'slack', 'linkedin', 'clickup'].map(p => app.accounts[p]?.account).find(Boolean);
   const displayName = app.workspace.profileName || preferred?.name || result.username || 'OmniDesk User';

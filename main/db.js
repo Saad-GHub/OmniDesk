@@ -22,12 +22,30 @@ if (!process.env.DB_PASSWORD) console.warn('DB_PASSWORD is not set in .env: SQL 
 const DB_DOWN = 'Cannot reach the OmniDesk database. Check that SQL Server is running and .env is correct.';
 let ready = null;
 
+// Activity logs older than this are removed when OmniDesk connects (LOG_RETENTION_DAYS, 0 = keep all).
+const LOG_RETENTION_DAYS = Math.max(0, Number.parseInt(process.env.LOG_RETENTION_DAYS ?? '365', 10) || 0);
+if (process.env.DB_USER === 'sa') console.warn('DB_USER is "sa". Use a login with access to the OmniDesk database only (see setup-db-user.sql).');
+
+/** Old logs and finished sign-in locks go; a failure here never stops the app. */
+async function cleanUp() {
+  try {
+    if (LOG_RETENTION_DAYS) {
+      await new sql.Request().input('days', sql.Int, LOG_RETENTION_DAYS)
+        .query('DELETE FROM ActivityLogs WHERE CreatedAt < DATEADD(day, -@days, GETDATE())');
+    }
+    await sql.query('DELETE FROM LoginLimits WHERE UpdatedAt < DATEADD(day, -1, GETDATE())');
+  } catch (error) {
+    console.error('Database clean-up skipped:', error.message);
+  }
+}
+
 /** Connects once and upgrades the tables. A failed attempt is retried on the next call. */
 function connectDB() {
   ready = ready || (async () => {
     try {
       await sql.connect(dbConfig);
       for (const statement of migrations) await sql.query(statement);
+      await cleanUp();
       console.log('Microsoft SQL Server connected');
       return true;
     } catch (error) {

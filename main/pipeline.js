@@ -2,10 +2,11 @@
 // plan again and carries it out, so nothing runs that the preview did not list.
 const { apiJson, jsonBody, plainError } = require('./api');
 const { recordActivity } = require('./db');
-const { handle, requireAdmin } = require('./ipc');
+const { handle, requirePermission } = require('./ipc');
 const { userAccounts, accessToken } = require('./accounts');
 const { findSlackUser } = require('./slack');
 const { buildMessage, toGmailRaw } = require('../mime');
+const { checkEmailText, checkLinkedInText } = require('../identity');
 
 // Slack lets only Enterprise Grid invite people by API. Other plans use a shareable invite link,
 // which a Slack admin makes (Slack: Invite people → Copy invite link) and puts in .env.
@@ -22,17 +23,25 @@ const enc = value => encodeURIComponent(String(value));
 function readRequest(payload) {
   const request = {
     name: clean(payload.candidateName, 100),
-    email: clean(payload.candidateEmail, 254),
+    email: clean(payload.candidateEmail, 254).toLowerCase(),
+    linkedin: clean(payload.candidateLinkedIn, 300),
     role: clean(payload.candidateRole, 100),
     targetId: clean(payload.clickupTargetId, 100),
     teamId: clean(payload.clickupTeamId, 60),
     channelId: payload.addToSlack ? clean(payload.slackChannelId, 100) : '',
     inviteToClickUp: payload.inviteToClickUp === true,
     announce: payload.announceInSlack !== false,
+    welcome: payload.welcomeEmail === true,
+    welcomeNote: clean(payload.welcomeNote, 1000),
     checklist: (Array.isArray(payload.checklist) ? payload.checklist : []).map(item => clean(item, 200)).filter(Boolean).slice(0, 50)
   };
   if (!request.name) throw new Error('Candidate name is required.');
-  if (request.email && !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(request.email)) throw new Error('Candidate email is not valid.');
+  // ClickUp and Slack find people by email, so a hire needs a real one, and a LinkedIn profile.
+  const email = checkEmailText(request.email);
+  if (!email.email || email.problem) throw new Error(email.problem || 'Candidate email is required.');
+  const linkedin = checkLinkedInText(request.linkedin);
+  if (linkedin.problem) throw new Error(linkedin.problem);
+  request.linkedin = linkedin.url;
   return request;
 }
 
@@ -74,6 +83,15 @@ async function planClickUp(request, connected) {
   return plan;
 }
 
+function planWelcome(request, gmailConnected, slack) {
+  const steps = [];
+  if (!request.welcome) return { send: false, steps };
+  if (!gmailConnected) return { send: false, steps: [{ app: 'gmail', kind: 'warn', text: 'Gmail is not connected, so no welcome email is sent.' }] };
+  const extra = slack.emailInvite ? ', with your Slack invite link' : '';
+  steps.push({ app: 'gmail', kind: 'do', text: `Email ${request.email} a welcome note about their task${slack.channelName ? ` and ${slack.channelName}` : ''}${extra}.` });
+  return { send: true, steps };
+}
+
 async function planSlack(request, connected, gmailConnected) {
   const plan = { active: false, steps: [] };
   const say = (kind, text) => plan.steps.push({ app: 'slack', kind, text });
@@ -93,7 +111,9 @@ async function planSlack(request, connected, gmailConnected) {
     plan.waiting = { channelId: request.channelId, channelName: plan.channelName };
     if (request.email && gmailConnected && slackInviteLink()) {
       plan.emailInvite = true;
-      say('do', `Email ${request.email} your Slack invite link from Gmail. When they join Slack, OmniDesk adds them to ${plan.channelName} by itself.`);
+      say('do', request.welcome
+        ? `${request.email} is not in your Slack yet: the welcome email carries your Slack invite link. When they join Slack, OmniDesk adds them to ${plan.channelName} by itself.`
+        : `Email ${request.email} your Slack invite link from Gmail. When they join Slack, OmniDesk adds them to ${plan.channelName} by itself.`);
     } else {
       const why = !request.email ? 'there is no email for them' : !gmailConnected ? 'Gmail is not connected' : 'SLACK_INVITE_LINK is not set in .env';
       say('warn', `${request.email || request.name} is not in your Slack workspace yet, and OmniDesk cannot email the invite because ${why}. Invite them in Slack; once they join, OmniDesk adds them to ${plan.channelName} by itself.`);
@@ -115,13 +135,14 @@ async function buildPlan(payload) {
     attempt('clickup', () => planClickUp(request, Boolean(accounts.clickup))),
     attempt('slack', () => planSlack(request, Boolean(accounts.slack), Boolean(accounts.gmail)))
   ]);
-  return { request, clickup, slack };
+  const welcome = planWelcome(request, Boolean(accounts.gmail), slack);
+  return { request, clickup, slack, welcome };
 }
 
 handle('preview-hiring-pipeline', async payload => {
-  await requireAdmin();
-  const { clickup, slack } = await buildPlan(payload);
-  return { steps: [...clickup.steps, ...slack.steps], canInvite: Boolean(clickup.canInvite), clickupTeam: clickup.team?.name || '' };
+  await requirePermission('hiring.run');
+  const { clickup, slack, welcome } = await buildPlan(payload);
+  return { steps: [...clickup.steps, ...slack.steps, ...welcome.steps], canInvite: Boolean(clickup.canInvite), clickupTeam: clickup.team?.name || '' };
 });
 
 async function runClickUp(request, plan, step) {
@@ -178,7 +199,7 @@ async function runSlack(request, plan, step) {
       }
     });
   }
-  if (plan.emailInvite) {
+  if (plan.emailInvite && !request.welcome) {
     await step('gmail', `Emailed the Slack invite link to ${request.email}`, async () => {
       const gmailToken = await accessToken('gmail');
       const body = [
@@ -203,9 +224,36 @@ async function runSlack(request, plan, step) {
   return { added };
 }
 
+/** The welcome email: their task, their channel, and the Slack invite link when they are not in Slack yet. */
+async function sendWelcome(request, clickup, slack, clickupResult) {
+  const taskId = clickupResult.taskId || (clickup.kind === 'task' ? clickup.rawId : null);
+  const lines = [
+    `Hello ${request.name},`,
+    '',
+    `Welcome to the team! You have joined us as ${request.role || 'a new team member'}.`,
+    ''
+  ];
+  if (clickup.title) {
+    lines.push(`Your first work is "${clickup.title}" in ClickUp${clickup.team ? ` (${clickup.team.name})` : ''}.`);
+    if (taskId) lines.push(`Open it here: https://app.clickup.com/t/${encodeURIComponent(taskId)}`);
+    if (clickup.invite) lines.push('You will also get an email from ClickUp: accept it to see the task.');
+    lines.push('');
+  }
+  if (slack.channelName) {
+    if (slack.emailInvite) lines.push(`We talk on Slack. Join our workspace with this link, and you will be added to ${slack.channelName}:`, slackInviteLink(), '');
+    else if (slack.user) lines.push(`You have been added to ${slack.channelName} on Slack.`, '');
+  }
+  if (request.welcomeNote) lines.push(request.welcomeNote, '');
+  lines.push('See you soon!');
+  const token = await accessToken('gmail');
+  await apiJson('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', token, jsonBody('POST', {
+    raw: toGmailRaw(buildMessage({ to: request.email, subject: `Welcome to the team, ${request.name}`, body: lines.join('\n') }))
+  }));
+}
+
 handle('execute-hiring-pipeline', async payload => {
-  await requireAdmin();
-  const { request, clickup, slack } = await buildPlan(payload);
+  await requirePermission('hiring.run');
+  const { request, clickup, slack, welcome } = await buildPlan(payload);
   const results = [];
   /** Runs one step, records how it went, and lets the remaining steps continue. */
   const step = async (app, text, work) => {
@@ -226,11 +274,17 @@ handle('execute-hiring-pipeline', async payload => {
   if (slack.failed) results.push({ app: 'slack', ok: false, text: slack.steps[0].text });
   else if (slack.active) slackResult = await runSlack(request, slack, step);
 
+  let welcomeSent = false;
+  if (welcome.send) {
+    welcomeSent = await step('gmail', `Emailed a welcome note to ${request.email}`, () => sendWelcome(request, clickup, slack, clickupResult));
+  }
+
   const failed = results.filter(r => !r.ok).length;
   await recordActivity('pipeline', `Hired ${request.name}`, `${request.role} · ${results.length - failed} steps done${failed ? `, ${failed} failed` : ''}`);
   return {
     steps: results,
-    notDone: [...(clickup.steps || []), ...(slack.steps || [])].filter(s => s.kind === 'warn').map(s => s.text),
+    notDone: [...(clickup.steps || []), ...(slack.steps || []), ...welcome.steps].filter(s => s.kind === 'warn').map(s => s.text),
+    welcomeSent,
     clickupAssigned: clickupResult.assigned,
     clickupTaskId: clickupResult.taskId ? `cu-${clickupResult.taskId}` : null,
     slackAdded: slackResult.added,

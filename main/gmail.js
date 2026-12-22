@@ -28,7 +28,7 @@ function toEmail(item) {
   };
 }
 
-async function listEmails(query, maxResults, knownEmails = new Map()) {
+async function listIds(query, maxResults) {
   const token = await accessToken('gmail');
   const { items } = await collectPages(async pageToken => {
     const params = new URLSearchParams({ maxResults: String(Math.min(maxResults, 100)) });
@@ -37,7 +37,13 @@ async function listEmails(query, maxResults, knownEmails = new Map()) {
     const page = await apiJson(`${API}/messages?${params}`, token);
     return { items: page.messages || [], next: page.nextPageToken };
   }, maxResults);
-  return mapLimit(items, 10, async ({ id }) => {
+  return items.map(item => item.id);
+}
+
+async function listEmails(query, maxResults, knownEmails = new Map()) {
+  const token = await accessToken('gmail');
+  const ids = await listIds(query, maxResults);
+  return mapLimit(ids.map(id => ({ id })), 10, async ({ id }) => {
     if (knownEmails.has(id)) return knownEmails.get(id);
     const email = toEmail(await apiJson(`${API}/messages/${encodeURIComponent(id)}?format=metadata&metadataHeaders=Subject&metadataHeaders=From&metadataHeaders=Date`, token));
     knownEmails.set(id, email);
@@ -86,6 +92,13 @@ handle('gmail-linkedin-feed', async ({ days = 60 }) => {
   if (feedCache.key !== key) feedCache = { key, emails: new Map() };
   const safeDays = Math.min(Math.max(Number(days) || 60, 1), 365);
   const emails = await listEmails(`from:linkedin.com newer_than:${safeDays}d`, 200, feedCache.emails);
+  // The cache keeps each email's text, but read / unread changes (here or in Gmail), so ask again
+  // which ones are unread: one list call that returns only IDs.
+  const unread = new Set(await listIds(`from:linkedin.com is:unread newer_than:${safeDays}d`, 200));
+  for (const email of emails) {
+    email.unread = unread.has(email.id);
+    email.labels = email.unread ? [...new Set([...(email.labels || []), 'UNREAD'])] : (email.labels || []).filter(l => l !== 'UNREAD');
+  }
   return { ...buildLinkedInFeed(emails), scanned: emails.length, syncedAt: new Date().toISOString() };
 });
 

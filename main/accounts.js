@@ -1,4 +1,5 @@
 // Connected provider accounts: encrypted token storage, sign-in, refresh and disconnect.
+const { permissionsOf, ROLE_INFO } = require('../roles');
 const { app, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -96,7 +97,7 @@ function publicAccounts(accounts) {
 
 const accountsReply = () => {
   const user = requireUser();
-  return { username: user.username, role: user.role, accounts: publicAccounts(userAccounts()) };
+  return { username: user.username, role: user.role, permissions: permissionsOf(user.role), roleInfo: ROLE_INFO[user.role] || '', accounts: publicAccounts(userAccounts()) };
 };
 
 handle('connect-account', async provider => {

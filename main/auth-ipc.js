@@ -18,6 +18,32 @@ const wasteTime = async password => {
 const text = (value, max) => String(value ?? '').slice(0, max);
 const lockMessage = ms => `Too many failed attempts. Try again in ${Math.ceil(ms / 1000)} seconds.`;
 
+// Failed attempts are also kept in SQL Server (LoginLimits), so closing OmniDesk or using another
+// PC does not reset a lock. When the database is down, the in-memory count still applies.
+async function lockRemaining(key) {
+  try {
+    const { recordset } = await query('SELECT Failures, LockedUntilMs FROM LoginLimits WHERE LimitKey = @key', { key: [sql.NVarChar, loginLimiter.keyOf(key)] });
+    if (recordset[0]) loginLimiter.restore(key, { failures: recordset[0].Failures, lockedUntil: Number(recordset[0].LockedUntilMs) });
+  } catch { /* database down: the memory copy decides */ }
+  return loginLimiter.lockRemaining(key);
+}
+
+async function recordFailure(key) {
+  const entry = loginLimiter.recordFailure(key);
+  try {
+    await query(`UPDATE LoginLimits SET Failures = @failures, LockedUntilMs = @until, UpdatedAt = GETDATE() WHERE LimitKey = @key;
+      IF @@ROWCOUNT = 0 INSERT INTO LoginLimits (LimitKey, Failures, LockedUntilMs) VALUES (@key, @failures, @until);`, {
+      key: [sql.NVarChar, loginLimiter.keyOf(key)], failures: [sql.Int, entry.failures], until: [sql.BigInt, entry.lockedUntil || 0]
+    });
+  } catch { /* kept in memory */ }
+  return entry;
+}
+
+async function recordSuccess(key) {
+  loginLimiter.recordSuccess(key);
+  try { await query('DELETE FROM LoginLimits WHERE LimitKey = @key', { key: [sql.NVarChar, loginLimiter.keyOf(key)] }); } catch { /* nothing saved */ }
+}
+
 async function findUser(username) {
   const result = await query('SELECT UserID, Username, Role, PasswordHash, IsActive, MustChangePassword, RecoveryHash, TotpSecret, TotpEnabled, TotpLastStep FROM Users WHERE Username = @username', {
     username: [sql.VarChar, username]
@@ -60,12 +86,12 @@ async function login(credentials) {
   const username = text(credentials.username, 50).trim();
   const password = text(credentials.password, 200);
   if (!username || !password) return { success: false, error: 'Enter your username and password.' };
-  const waitMs = loginLimiter.lockRemaining(username);
+  const waitMs = await lockRemaining(username);
   if (waitMs) return { success: false, error: lockMessage(waitMs) };
   if (!(await connectDB())) return { success: false, error: DB_DOWN };
 
   const fail = async (reason, reply) => {
-    const entry = loginLimiter.recordFailure(username);
+    const entry = await recordFailure(username);
     const locked = loginLimiter.lockRemaining(username);
     await recordActivity('auth', 'Failed sign-in attempt', `Username: ${username} · ${reason} · attempt ${entry.failures}`, null);
     return locked ? { success: false, error: lockMessage(locked) } : { success: false, ...reply };
@@ -111,7 +137,7 @@ async function login(credentials) {
     storedHash = await setPassword(row.UserID, password);
   }
 
-  loginLimiter.recordSuccess(username);
+  await recordSuccess(username);
   setCurrentUser(row, storedHash);
   if (credentials.remember) saveSession(state.currentUser, storedHash); else clearSession();
   await query('UPDATE Users SET LastLoginAt = GETDATE() WHERE UserID = @id', { id: [sql.Int, row.UserID] });
@@ -163,7 +189,7 @@ onTrusted('attempt-reset', async (event, credentials) => {
   const newPassword = text(credentials.newPassword, 200);
   const limiterKey = `reset:${username}`;
   const respond = reply => event.reply('reset-response', reply);
-  const waitMs = loginLimiter.lockRemaining(limiterKey);
+  const waitMs = await lockRemaining(limiterKey);
   if (waitMs) return respond({ success: false, error: lockMessage(waitMs) });
   const problem = auth.validatePassword(newPassword);
   if (problem) return respond({ success: false, error: problem });
@@ -172,14 +198,14 @@ onTrusted('attempt-reset', async (event, credentials) => {
     const row = await findUser(username);
     const valid = row?.RecoveryHash ? await matchesRecovery(row, credentials.recoveryCode) : (await wasteTime('x'), false);
     if (!valid || !row.IsActive) {
-      loginLimiter.recordFailure(limiterKey);
+      await recordFailure(limiterKey);
       await recordActivity('auth', 'Failed password reset', `Username: ${username}`, null);
       return respond({ success: false, error: 'Username or recovery code is not correct. An admin can also reset your password.' });
     }
     await setPassword(row.UserID, newPassword);
     const recoveryCode = await issueRecoveryCode(row.UserID);
-    loginLimiter.recordSuccess(limiterKey);
-    loginLimiter.recordSuccess(username);
+    await recordSuccess(limiterKey);
+    await recordSuccess(username);
     await recordActivity('auth', 'Password reset with recovery code', '', { id: row.UserID, username: row.Username });
     respond({ success: true, recoveryCode });
   } catch (error) {
@@ -192,14 +218,14 @@ onTrusted('attempt-reset', async (event, credentials) => {
 async function confirmPassword(password) {
   const user = requireUser();
   const key = `confirm:${user.username}`;
-  const waitMs = loginLimiter.lockRemaining(key);
+  const waitMs = await lockRemaining(key);
   if (waitMs) throw new Error(lockMessage(waitMs));
   const row = await findUser(user.username);
   if (!row || !(await auth.verifyPassword(text(password, 200), row.PasswordHash)).valid) {
-    loginLimiter.recordFailure(key);
+    await recordFailure(key);
     throw new Error('Current password is incorrect.');
   }
-  loginLimiter.recordSuccess(key);
+  await recordSuccess(key);
   return row;
 }
 

@@ -4,12 +4,14 @@ const auth = require('../auth');
 const { sql, query, transaction, recordActivity } = require('./db');
 const { handle, requireUser, requireAdmin } = require('./ipc');
 
-const ROLES = new Set(['Admin', 'Employee']);
+const { ROLES: ROLE_LIST, can } = require('../roles');
 
-// Admins get the full team list; employees only get their own row.
+const ROLES = new Set(ROLE_LIST);
+
+// Admins and Managers get the full team list; employees only get their own row.
 handle('get-team-users', async () => {
   const user = requireUser();
-  const isAdmin = user.role === 'Admin';
+  const isAdmin = can(user.role, 'team.view');
   const { recordset } = await query(`SELECT UserID, Username, Role, IsActive, MustChangePassword, TotpEnabled, CreatedAt, LastLoginAt
     FROM Users ${isAdmin ? '' : 'WHERE UserID = @id'} ORDER BY UserID ASC`, isAdmin ? {} : { id: [sql.Int, user.id] });
   return recordset.map(row => ({ ...row, isSelf: row.UserID === user.id }));

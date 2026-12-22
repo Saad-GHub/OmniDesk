@@ -1,4 +1,5 @@
 // "Keep me signed in" (encrypted with Windows safeStorage) and signing out.
+const { normalRole } = require('../roles');
 const { app, safeStorage } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -27,7 +28,7 @@ function clearSession() {
 }
 
 function setCurrentUser(row, storedHash = row.PasswordHash) {
-  state.currentUser = { id: row.UserID, username: row.Username, role: row.Role || 'Employee', stamp: security.passwordStamp(storedHash) };
+  state.currentUser = { id: row.UserID, username: row.Username, role: normalRole(row.Role), stamp: security.passwordStamp(storedHash) };
   state.userCheckedAt = Date.now();
 }
 

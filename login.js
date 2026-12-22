@@ -98,7 +98,8 @@ signupPassInput.addEventListener('input', () => {
   signupHint.classList.remove('bad');
 });
 
-function showSignupError(message) {
+function showSignupError(message, ...fields) {
+  markInvalid(...fields);
   document.getElementById('signup-error-text').textContent = message;
   document.getElementById('signup-error').style.display = 'block';
 }
@@ -119,7 +120,15 @@ loginUserInput.addEventListener('input', () => {
   codeInput.value = newPassInput.value = '';
 });
 
-function showLoginMessage(message) {
+/** Marks the field(s) the message is about; typing in a field clears its mark. */
+function markInvalid(...inputs) {
+  document.querySelectorAll('input[aria-invalid="true"]').forEach(i => i.removeAttribute('aria-invalid'));
+  inputs.filter(Boolean).forEach(i => i.setAttribute('aria-invalid', 'true'));
+}
+document.addEventListener('input', e => { if (e.target.matches?.('input[aria-invalid]')) e.target.removeAttribute('aria-invalid'); });
+
+function showLoginMessage(message, ...fields) {
+  markInvalid(...fields);
   document.getElementById('login-error-text').textContent = message;
   document.getElementById('login-error').style.display = 'block';
 }
@@ -129,12 +138,13 @@ document.getElementById('btn-login').addEventListener('click', () => {
   const pass = document.getElementById('login-password').value;
   const remember = document.getElementById('login-remember').checked;
   if (!user.trim() || !pass) {
-    showLoginMessage(!user.trim() ? 'Enter your username.' : 'Enter your password.');
+    showLoginMessage(!user.trim() ? 'Enter your username.' : 'Enter your password.', user.trim() ? loginPassInput : loginUserInput);
     (user.trim() ? loginPassInput : loginUserInput).focus();
     return;
   }
   document.getElementById('login-error').style.display = 'none';
-  document.getElementById('btn-login').innerText = 'Authenticating...';
+  markInvalid();
+  document.getElementById('btn-login').innerText = 'Signing in…';
   ipcRenderer.send('attempt-login', { username: user, password: pass, remember, code: codeInput.value.trim(), newPassword: newPassInput.value });
 });
 
@@ -142,7 +152,7 @@ ipcRenderer.on('login-response', (event, response) => {
   if (response.success) {
     document.getElementById('btn-login').innerText = 'Loading...';
   } else {
-    document.getElementById('btn-login').innerText = 'Secure Login';
+    document.getElementById('btn-login').innerText = 'Sign in';
     if (response.mustChange) {
       newPassField.hidden = false;
       newPassInput.focus();
@@ -153,7 +163,7 @@ ipcRenderer.on('login-response', (event, response) => {
       codeInput.focus();
       showLoginMessage(response.error || 'Enter the 6-digit code from your authenticator app.');
     } else {
-      showLoginMessage(response.error || 'Wrong username or password. Please try again.');
+      showLoginMessage(response.error || 'Wrong username or password. Please try again.', loginUserInput, loginPassInput);
     }
   }
 });
@@ -164,24 +174,24 @@ document.getElementById('btn-signup').addEventListener('click', () => {
   const pass = document.getElementById('signup-password').value;
 
   if (!user || !pass) {
-    showSignupError(!user ? 'Choose a username.' : 'Choose a password.');
+    showSignupError(!user ? 'Choose a username.' : 'Choose a password.', user ? signupPassInput : signupUserInput);
     (user ? signupPassInput : signupUserInput).focus();
     return;
   }
 
   const problem = auth.validateUsername(user) || auth.validatePassword(pass);
   if (problem) {
-    showSignupError(problem);
+    showSignupError(problem, auth.validateUsername(user) ? signupUserInput : signupPassInput);
     return;
   }
 
   document.getElementById('signup-error').style.display = 'none';
-  document.getElementById('btn-signup').innerText = 'Registering...';
+  document.getElementById('btn-signup').innerText = 'Creating account…';
   ipcRenderer.send('attempt-signup', { username: user, password: pass });
 });
 
 ipcRenderer.on('signup-response', (event, response) => {
-  document.getElementById('btn-signup').innerText = 'Register Account';
+  document.getElementById('btn-signup').innerText = 'Create account';
   if (response.success) {
     document.getElementById('signup-error').style.display = 'none';
     loginUserInput.value = document.getElementById('signup-username').value;
@@ -211,11 +221,11 @@ document.getElementById('btn-reset').addEventListener('click', () => {
   const problem = !username || !recoveryCode ? 'Enter your username and recovery code.' : auth.validatePassword(newPassword);
   if (problem) { showResetError(problem); return; }
   document.getElementById('reset-error').style.display = 'none';
-  document.getElementById('btn-reset').innerText = 'Resetting...';
+  document.getElementById('btn-reset').innerText = 'Resetting…';
   ipcRenderer.send('attempt-reset', { username, recoveryCode, newPassword });
 });
 ipcRenderer.on('reset-response', (event, response) => {
-  document.getElementById('btn-reset').innerText = 'Reset Password';
+  document.getElementById('btn-reset').innerText = 'Reset password';
   if (!response.success) { showResetError(response.error || 'Password reset failed.'); return; }
   loginUserInput.value = document.getElementById('reset-username').value.trim();
   document.getElementById('reset-code').value = '';

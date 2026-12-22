@@ -2,7 +2,7 @@
 // checklists, status changes and comments.
 const { apiJson, jsonBody, collectPages, mapLimit } = require('./api');
 const { recordActivity } = require('./db');
-const { handle, requireUser } = require('./ipc');
+const { handle, requireUser, requirePermission } = require('./ipc');
 const { accessToken, markSynced } = require('./accounts');
 const { parseTaskRef } = require('./clickup-link');
 const { createRequest, listRequests, openRequest, finishRequest } = require('./access-requests');
@@ -143,7 +143,7 @@ handle('clickup-create-task', async ({ projectId, title, description, status, pr
 // A new Space for a new list, from the New task dialog. ClickUp lets only Workspace owners and
 // admins (and members their settings allow) make Spaces.
 handle('clickup-create-space', async ({ teamId, name }) => {
-  requireUser();
+  await requirePermission('clickup.space.create');
   const spaceName = String(name || '').trim().slice(0, 100);
   if (!spaceName) throw new Error('Space name is required.');
   if (!/^[\w-]{1,40}$/.test(String(teamId || ''))) throw new Error('Choose a ClickUp Workspace for the Space.');
@@ -162,7 +162,7 @@ handle('clickup-create-space', async ({ teamId, name }) => {
 
 // A new list straight from the New task dialog. ClickUp puts a list in a Space (folderless here).
 handle('clickup-create-list', async ({ spaceId, name }) => {
-  requireUser();
+  await requirePermission('clickup.list.create');
   const listName = String(name || '').trim().slice(0, 200);
   if (!listName) throw new Error('List name is required.');
   if (!/^[\w-]{1,40}$/.test(String(spaceId || ''))) throw new Error('Choose a ClickUp Space for the list.');
@@ -361,7 +361,7 @@ handle('clickup-update-task', async ({ taskId, title, description, priority, due
 });
 
 handle('clickup-delete-task', async ({ taskId }) => {
-  requireUser();
+  await requirePermission('clickup.task.delete');
   const rawId = liveId(taskId);
   const token = await accessToken('clickup');
   const task = await apiJson(`${API}/task/${id(rawId)}`, token).catch(() => ({ name: rawId }));

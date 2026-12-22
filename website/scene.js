@@ -104,7 +104,8 @@ function start(renderer) {
       const angle = (slot / EACH) * Math.PI * 2 + time * 0.16 + step;
       return { x: Math.cos(angle) * 2.05, y: Math.sin(angle) * 1.95, z: 0.5 + Math.sin(angle + time * 0.5) * 0.7, s: 1.15 + c * 0.45 };
     }
-    return { x: Math.cos(turn) * 12, y: Math.sin(turn) * 16 + Math.sign(Math.sin(turn)) * 4, z: -1.4, s: 0.5 }; // out of the picture
+    // Not needed in this step: it shrinks away where it is and sinks back, instead of flying across the text.
+    return { x: Math.cos(turn) * 2.2, y: Math.sin(turn) * 1.9, z: -1.2, s: 0.001 };
   }
 
   // -------------------------------------------------------------- poses for each step
@@ -115,8 +116,8 @@ function start(renderer) {
     if (step === 0 || step === 5) return { x: home.x, y: home.y, z: 0, rx: 0, ry: 0, rz: 0, s: 1 };
     const active = step - 1;
     if (index === active) return { x: 0, y: 0, z: 0.2, rx: 0, ry: 0, rz: 0, s: FRAME };
-    // The others fly out past the edge of the picture and wait there.
-    return { x: home.x * 3.1, y: home.y * 2.6, z: -1.6, rx: 0.9 * fy, ry: -0.8 * fx, rz: 0.7 * fx, s: 0.8 };
+    // The others fold back into the distance behind the active one, so nothing sweeps over the text.
+    return { x: home.x * 0.6, y: home.y * 0.6, z: -1.4, rx: 0.35 * fy, ry: -0.35 * fx, rz: 0, s: 0.001 };
   }
   const groupPose = step => ({
     0: whole, 5: { rx: 0, ry: 0, coreSpin: Math.PI * 2, coreSize: 1 },

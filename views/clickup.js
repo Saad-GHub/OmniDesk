@@ -61,6 +61,16 @@ function taskCard(task) {
   return card;
 }
 
+const BOARD_BATCH = 40;
+const shownPerColumn = new Map();
+
+/** The task search box filters the list and the board alike. */
+function taskMatches(task) {
+  const q = (document.getElementById('cu-task-search')?.value || '').trim().toLowerCase();
+  if (!q) return true;
+  return [task.title, task.project, task.space, ...(task.assignees || [])].some(text => String(text || '').toLowerCase().includes(q));
+}
+
 function renderBoard() {
   const board = document.getElementById('clickup-board');
   const list = document.getElementById('clickup-tasks-list');
@@ -73,12 +83,19 @@ function renderBoard() {
   if (toggle) setActivePill(toggle, toggle.querySelector(`[data-view="${view}"]`));
   if (view !== 'board') return;
 
-  const tasks = ws().clickupTasks || [];
+  const tasks = (ws().clickupTasks || []).filter(taskMatches);
   board.replaceChildren(...COLUMNS.map(col => {
     const items = tasks.filter(t => t.status === col.id);
+    // A column shows a batch of cards at a time, so thousands of tasks do not slow the page.
+    const shown = shownPerColumn.get(col.id) || BOARD_BATCH;
+    const more = items.length - shown;
+    const cards = items.slice(0, shown).map(taskCard);
+    if (more > 0) {
+      cards.push(h('button', { class: 'btn btn-ghost btn-sm kanban-more', type: 'button', text: `Show ${Math.min(more, BOARD_BATCH)} more (${more} left)`, on: { click: () => { shownPerColumn.set(col.id, shown + BOARD_BATCH); renderBoard(); } } }));
+    }
     const column = h('section', { class: `kanban-col status-${col.id}` },
       h('header', { class: 'kanban-col-head' }, icon(col.icon, 'mini-icon'), h('span', { text: col.label }), h('b', { text: String(items.length) })),
-      h('div', { class: 'kanban-col-body' }, items.length ? items.map(taskCard) : h('div', { class: 'kanban-empty', text: 'Drop tasks here' }))
+      h('div', { class: 'kanban-col-body' }, items.length ? cards : h('div', { class: 'kanban-empty', text: 'Drop tasks here' }))
     );
     dropZone(column, id => setTaskStatus(findTask(id), col.id));
     return column;
@@ -99,11 +116,16 @@ function renderWorkload() {
   }
   const rows = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const max = Math.max(...rows.map(r => r[1]));
-  box.replaceChildren(...rows.map(([name, n]) => h('div', { class: 'workload-row' },
+  const people = [...counts.entries()].filter(([name]) => name !== 'Unassigned');
+  const average = people.length ? people.reduce((sum, [, n]) => sum + n, 0) / people.length : 0;
+  // Busy = clearly above the team's average, not just "5 or more"; everyone else gets the calm colour.
+  const busy = n => people.length > 1 && n >= Math.max(5, average * 1.5);
+  box.replaceChildren(...rows.map(([name, n]) => h('div', { class: 'workload-row', title: average ? `Team average: ${average.toFixed(1)} open tasks` : '' },
     avatar(name, 'sm'),
     h('div', { class: 'workload-body' },
-      h('div', { class: 'funnel-meta' }, h('span', { text: name }), h('strong', { text: `${n} open` })),
-      h('div', { class: 'progress-track' }, h('div', { class: `progress-fill ${n >= 5 ? 'fill-slack' : 'fill-clickup'}`, style: `width:${Math.round((n / max) * 100)}%` }))
+      h('div', { class: 'funnel-meta' }, h('span', { text: name }),
+        h('strong', {}, `${n} open`, busy(n) ? h('span', { class: 'workload-busy', text: 'Busy' }) : null)),
+      h('div', { class: 'progress-track' }, h('div', { class: `progress-fill ${busy(n) ? 'fill-busy' : 'fill-clickup'}`, style: `width:${Math.max(4, Math.round((n / max) * 100))}%` }))
     )
   )));
 }
@@ -169,7 +191,7 @@ function openTaskDetail(id) {
   document.getElementById('td-meta').textContent = [
     task.project,
     task.assignees?.length ? `Assigned: ${task.assignees.join(', ')}` : 'Unassigned',
-    `Priority: ${task.priority || 'normal'}`,
+    `Priority: ${(task.priority || 'normal').replace(/^./, c => c.toUpperCase())}`,
     task.dueAt ? `Due: ${new Date(task.dueAt).toLocaleDateString()}` : '',
     task.slackChannel ? `Slack: ${task.slackChannel}` : '',
     isLive(task) ? 'Live in ClickUp' : 'Local task'
@@ -244,7 +266,7 @@ function renderExtras(task, note = '') {
   subs.replaceChildren(...(note ? [empty(note)] : extras.subtasks.length ? extras.subtasks.map(st => h('div', { class: 'sub-row' },
     h('span', { class: `status-dot status-${st.status}`, title: st.status }),
     h('div', { class: 'sub-row-info' }, h('strong', { text: st.title }), h('small', { text: st.assignees.join(', ') || 'Unassigned' })),
-    omni().makePill(st.status === 'completed' ? 'Done' : st.status === 'in-progress' ? 'In progress' : 'To do', st.status === 'completed' ? 'pill-completed' : 'pill-todo'))) : [h('p', { class: 'muted-text', text: 'No subtasks.' })]));
+    omni().makePill(st.status === 'completed' ? 'Done' : st.status === 'in-progress' ? 'In Progress' : 'To Do', st.status === 'completed' ? 'pill-completed' : 'pill-todo'))) : [h('p', { class: 'muted-text', text: 'No subtasks.' })]));
   document.getElementById('td-checklists').replaceChildren(...extras.checklists.map(list => {
     const done = list.items.filter(i => i.resolved).length;
     const input = h('input', { type: 'text', maxlength: '300', placeholder: `Add to ${list.name}…` });
@@ -396,6 +418,7 @@ function bind() {
     localStorage.setItem('omnidesk-clickup-view', view);
     renderBoard();
   });
+  document.getElementById('cu-task-search')?.addEventListener('input', () => window.omni?.renderAll({ background: true }));
   document.getElementById('td-comment-form')?.addEventListener('submit', addComment);
   document.getElementById('td-subtask-form')?.addEventListener('submit', addSubtask);
   document.getElementById('td-edit')?.addEventListener('click', editTask);
@@ -419,5 +442,5 @@ function render() {
   renderPriority();
 }
 
-module.exports = { bind, render, setTaskStatus, openTaskDetail };
+module.exports = { bind, render, setTaskStatus, openTaskDetail, taskMatches };
 });

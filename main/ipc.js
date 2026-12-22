@@ -6,6 +6,7 @@ const state = require('./state');
 const { sql, query } = require('./db');
 const { signOut } = require('./session');
 const { plainError } = require('./api');
+const { can, normalRole, PERMISSIONS } = require('../roles');
 
 const APP_ROOT = path.normalize(path.join(__dirname, '..')).toLowerCase();
 const APP_PAGES = new Set(['login.html', 'index.html']);
@@ -47,7 +48,7 @@ async function refreshCurrentUser(force = false) {
     signOut();
     throw new Error('Your account was changed by an admin. Please sign in again.');
   }
-  user.role = row.Role || 'Employee';
+  user.role = normalRole(row.Role);
 }
 
 function handle(channel, listener) {
@@ -83,10 +84,21 @@ async function requireAdmin() {
   return state.currentUser;
 }
 
+/** Re-reads the role from SQL Server, then refuses unless that role has the permission (roles.js). */
+async function requirePermission(permission) {
+  requireUser();
+  await refreshCurrentUser(true);
+  if (!can(requireUser().role, permission)) {
+    const who = PERMISSIONS[permission]?.length === 1 ? 'an Admin' : 'an Admin or a Manager';
+    throw new Error(`Only ${who} can do this.`);
+  }
+  return state.currentUser;
+}
+
 /** Tells the renderer about something that happened in the background. */
 function sendToRenderer(channel, payload) {
   const win = state.mainWindow;
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
-module.exports = { isAppPageUrl, handle, onTrusted, requireUser, requireAdmin, sendToRenderer };
+module.exports = { isAppPageUrl, handle, onTrusted, requireUser, requireAdmin, requirePermission, sendToRenderer };

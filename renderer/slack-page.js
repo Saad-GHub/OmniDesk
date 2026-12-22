@@ -45,7 +45,7 @@ function renderSlack() {
     const wsSub = document.createElement('small');
     wsSub.textContent = `${app.plural(app.workspace.slackChannels.length, 'channel')} · ${app.plural(uniqueMembers.size, 'member')}`;
     wsInfo.append(wsTitle, wsSub);
-    wsRow.append(wsInfo, app.makePill('Connected', 'pill-live'));
+    wsRow.append(wsInfo);
     wsSummary.append(wsRow);
   } else {
     wsSummary.append(empty('Connect your Slack account in Settings → Connected Accounts to load your live workspace & members.'));
@@ -55,9 +55,9 @@ function renderSlack() {
   list.replaceChildren();
   if (!app.workspace.slackChannels.length) {
     const msg = app.workspace.slackMissingChannelsScope
-      ? 'Slack workspace & members loaded live. To list live Slack channels too, add "channels:read" under User Token Scopes in Slack Dashboard and reconnect, or click "+ Create Channel".'
+      ? 'Slack workspace & members loaded live. To list live Slack channels too, add "channels:read" under User Token Scopes in Slack Dashboard and reconnect, or click "New channel".'
       : slConn?.connected
-        ? 'No channels loaded yet. Click "+ Create Channel" or use Hire someone.'
+        ? 'No channels loaded yet. Click "New channel" or use Hire someone.'
         : 'No Slack channels to show yet.';
     list.append(empty(msg));
     return;
@@ -154,6 +154,8 @@ async function addWaitingHires() {
         const step = worker.checklist?.find(c => c.label === 'Added to Slack');
         if (step && !step.done) Object.assign(step, { done: true, doneAt: new Date().toISOString() });
       }
+      const candidate = (w.candidates || []).find(c => c.id === wait.candidateId);
+      if (candidate?.hire) Object.assign(candidate.hire, { slackAdded: true, slackWaiting: false });
       app.addNotification('slack', `${res.name} joined Slack`, `Added to ${wait.channelName}`);
     } catch (error) {
       console.warn('Waiting hire:', error);

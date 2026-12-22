@@ -17,6 +17,7 @@ const omni = () => window.omni;
 const ws = () => window.omni.workspace;
 let editingId = null;
 let rating = 0;
+let checks = null; // live email and LinkedIn checks, wired once the window exists
 
 const findJob = id => ws().linkedinJobs.find(j => j.id === id);
 const current = () => ws().candidates.find(c => c.id === editingId);
@@ -34,8 +35,8 @@ function touch(candidate) {
 }
 
 function hire(candidate) {
-  if (omni().role !== 'Admin') {
-    toast('Only admins can run the hiring pipeline.', 'error');
+  if (!omni().can('hiring.run')) {
+    toast('Only an Admin or a Manager can hire.', 'error');
     return;
   }
   const job = findJob(candidate.jobId);
@@ -288,6 +289,26 @@ function renderUpcoming() {
     h('div', { class: 'sub-row-info' }, h('strong', { text: candidate.name }), h('small', { text: [fmtTime(interview.startsAt), interview.kind, interview.interviewer].filter(Boolean).join(' · ') })))) : [empty('No interviews scheduled. Open a candidate to plan one.')]));
 }
 
+// ---------------------------------------------------------------- hired record
+/** What the hire did: the task, the Slack channel, the welcome email. Saved on the candidate. */
+function renderHired(c) {
+  const hire = c?.stage === 'hired' ? c.hire : null;
+  el('cand-hired').hidden = !hire;
+  if (!hire) return;
+  const row = (glyph, title, detail, action) => h('div', { class: 'sub-row' }, icon(glyph, 'mini-icon'),
+    h('div', { class: 'sub-row-info' }, h('strong', { text: title }), detail ? h('small', { text: detail }) : null), action || null);
+  const rawTask = String(hire.taskId || '').startsWith('cu-') && !String(hire.taskId).startsWith('cu-list-') ? String(hire.taskId).slice(3) : '';
+  el('cand-hired-body').replaceChildren(
+    row('party-popper', `Hired as ${hire.role || c.jobTitle || 'team member'}`, fmtTime(hire.at)),
+    row('square-check-big', hire.taskTitle || c.hiredFor || 'No task', hire.clickupAdded ? 'Added to this ClickUp task' : 'Not on the task yet (they may need to accept the ClickUp invite)',
+      rawTask ? h('button', { type: 'button', class: 'btn-text btn-sm', text: 'Open', on: { click: () => openExternal(`https://app.clickup.com/t/${encodeURIComponent(rawTask)}`) } }) : null),
+    hire.slackChannel ? row('hash', hire.slackChannel, hire.slackAdded ? 'Added to this Slack channel' : hire.slackWaiting ? 'Waiting for them to join Slack; added by itself after that' : 'Not added') : null,
+    row('mail', hire.welcomeSent ? 'Welcome email sent' : 'No welcome email', c.email || ''),
+    c.profileUrl ? row('linkedin', c.linkedinConfirmed ? 'LinkedIn profile confirmed' : 'LinkedIn profile (not confirmed by eye)', c.profileUrl.replace('https://www.', ''),
+      h('button', { type: 'button', class: 'btn-text btn-sm', text: 'Open', on: { click: () => openExternal(c.profileUrl) } })) : null
+  );
+}
+
 // ---------------------------------------------------------------- open & save
 function openCandidate(id, prefill = {}) {
   const c = id ? ws().candidates.find(x => x.id === id) : null;
@@ -297,6 +318,9 @@ function openCandidate(id, prefill = {}) {
   el('cand-name').value = c?.name || prefill.name || '';
   el('cand-email').value = c?.email || prefill.email || '';
   el('cand-profile').value = c?.profileUrl || '';
+  checks.reset(c?.linkedinConfirmed ? c.profileUrl : '');
+  if (c?.email || prefill.email) el('cand-email').dispatchEvent(new Event('change'));
+  if (c?.profileUrl) el('cand-profile').dispatchEvent(new Event('change'));
   el('cand-notes').value = prefill.notes || '';
   const job = el('cand-job');
   job.replaceChildren(h('option', { value: '', text: 'No job' }), ...ws().linkedinJobs.map(j => h('option', { value: j.id, text: j.title })));
@@ -324,22 +348,30 @@ function openCandidate(id, prefill = {}) {
     renderResume(c);
     renderInterviews(c);
   }
+  renderHired(c);
   el('cand-delete').hidden = !c;
   el('cand-write').hidden = !c?.email || !omni().accounts.gmail?.connected;
-  el('cand-hire').hidden = !c || c.stage === 'hired' || omni().role !== 'Admin';
+  el('cand-hire').hidden = !c || c.stage === 'hired' || !omni().can('hiring.run');
   el('candidate-modal').hidden = false;
   el('cand-name').focus();
 }
 
-function saveCandidate(e) {
+async function saveCandidate(e) {
   e.preventDefault();
   const name = el('cand-name').value.trim();
   if (!name) return;
+  const save = e.submitter || el('candidate-form').querySelector('[type="submit"]');
+  save.disabled = true;
+  let checked;
+  try { checked = await checks.verify(); } finally { save.disabled = false; }
+  if (!checked.ok) { toast('Fix the email or LinkedIn link first.', 'error'); return; }
   const job = findJob(el('cand-job').value);
   const data = {
     name, rating,
-    email: el('cand-email').value.trim(),
-    profileUrl: el('cand-profile').value.trim(),
+    email: checked.email,
+    profileUrl: checked.linkedin,
+    linkedinConfirmed: checked.confirmed,
+    emailCheck: { at: new Date().toISOString(), slack: checked.found.slack || '', clickup: checked.found.clickup || [], gmail: Boolean(checked.found.gmail) },
     jobId: job?.id || '',
     jobTitle: job?.title || '',
     stage: el('cand-stage').value || 'new',
@@ -380,6 +412,11 @@ function deleteCandidate() {
 
 function bind() {
   el('candidate-form').addEventListener('submit', saveCandidate);
+  checks = require('./candidate-check').attach({
+    email: el('cand-email'), emailBox: el('cand-email-check'),
+    linkedin: el('cand-profile'), linkedinBox: el('cand-profile-check'),
+    otherCandidates: () => ws().candidates.filter(c => c.id !== editingId)
+  });
   el('cand-delete').addEventListener('click', deleteCandidate);
   el('cand-add-note').addEventListener('click', addNote);
   el('cand-add-interview').addEventListener('click', () => { if (current()) scheduleInterview(current()); });

@@ -68,5 +68,25 @@ module.exports = [
      CONSTRAINT FK_AccessRequests_Users FOREIGN KEY (RequesterID) REFERENCES dbo.Users (UserID)
    );`,
   `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AccessRequests_Open')
-   CREATE INDEX IX_AccessRequests_Open ON dbo.AccessRequests (Provider, Status, CreatedAt DESC);`
+   CREATE INDEX IX_AccessRequests_Open ON dbo.AccessRequests (Provider, Status, CreatedAt DESC);`,
+  // Team data shared by everyone who hires: new hires, jobs, onboarding checklist and more (team-store.js).
+  `IF OBJECT_ID('dbo.TeamItems', 'U') IS NULL
+   CREATE TABLE dbo.TeamItems (
+     Kind VARCHAR(20) NOT NULL,
+     ItemID NVARCHAR(100) NOT NULL,
+     Data NVARCHAR(MAX) NOT NULL,
+     UpdatedBy INT NULL,
+     UpdatedAt DATETIME NOT NULL CONSTRAINT DF_TeamItems_UpdatedAt DEFAULT GETDATE(),
+     CONSTRAINT PK_TeamItems PRIMARY KEY (Kind, ItemID)
+   );`,
+  // Failed sign-ins per username, so a lock survives closing OmniDesk and holds on every PC.
+  `IF OBJECT_ID('dbo.LoginLimits', 'U') IS NULL
+   CREATE TABLE dbo.LoginLimits (
+     LimitKey NVARCHAR(120) NOT NULL PRIMARY KEY,
+     Failures INT NOT NULL,
+     LockedUntilMs BIGINT NOT NULL CONSTRAINT DF_LoginLimits_Locked DEFAULT 0,
+     UpdatedAt DATETIME NOT NULL CONSTRAINT DF_LoginLimits_UpdatedAt DEFAULT GETDATE()
+   );`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_ActivityLogs_User')
+   CREATE INDEX IX_ActivityLogs_User ON dbo.ActivityLogs (UserID, CreatedAt DESC);`
 ];

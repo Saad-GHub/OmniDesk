@@ -76,21 +76,21 @@
         <div id="global-search-results" class="search-results-dropdown" hidden></div>
       </div>
       <div class="header-actions">
-        <button class="kbd-trigger" id="btn-command-palette" title="Open Command Palette (Ctrl+K)">
-          <i data-lucide="command"></i>
+        <button class="kbd-trigger" id="btn-command-palette" title="Open commands (Ctrl+K)" aria-label="Open commands (Ctrl+K)">
+          <i data-lucide="zap"></i>
           <span>Ctrl+K</span>
         </button>
         <button class="icon-btn" id="btn-sync-all" aria-label="Sync all connected accounts" title="Sync all accounts">
           <i data-lucide="refresh-cw"></i>
         </button>
-        <button class="icon-btn" id="btn-theme-toggle" aria-label="Toggle light or dark theme" title="Switch Light / Dark Mode">
+        <button class="icon-btn" id="btn-theme-toggle" aria-label="Toggle light or dark theme" title="Switch light or dark mode">
           <i data-lucide="sun" id="theme-toggle-icon"></i>
         </button>
         <button class="icon-btn" id="btn-notifications" aria-label="Notifications" title="Notifications" aria-expanded="false" aria-controls="notifications-drawer">
           <i data-lucide="bell"></i>
           <span class="bell-count" id="header-notif-count" hidden>0</span>
         </button>
-        <button class="btn-primary btn-icon-text" id="btn-quick-onboard">
+        <button class="btn-primary btn-icon-text" id="btn-quick-onboard" title="Hire someone" aria-label="Hire someone">
           <i data-lucide="user-plus"></i>
           <span>Hire someone</span>
         </button>
@@ -99,44 +99,22 @@
 
     <!-- TAB 1: HOME -->
     <section id="tab-home" class="tab-pane active">
-      <div class="pane-header">
-        <h1>Home</h1>
-        <p>What needs you today, across hiring, tasks and Slack</p>
+      <div class="home-hero">
+        <div class="home-hero-text">
+          <h1 id="home-greeting">Home</h1>
+          <p><span id="home-date"></span><span class="pill" id="home-role-pill">Employee</span><span id="home-role-info" class="home-role-info"></span></p>
+        </div>
+        <div class="home-quick">
+          <button class="quick-action" data-quick="candidate" data-perm="candidates.manage"><i data-lucide="user-round-plus"></i><span>Add candidate</span></button>
+          <button class="quick-action" data-quick="task"><i data-lucide="list-plus"></i><span>New task</span></button>
+          <button class="quick-action" data-quick="channel" data-perm="slack.channel.create"><i data-lucide="hash"></i><span>New channel</span></button>
+          <button class="quick-action" data-quick="sync"><i data-lucide="refresh-cw"></i><span>Sync all</span></button>
+        </div>
       </div>
 
       <div id="sync-status" class="sync-status" hidden></div>
 
-      <div class="dashboard-split section-spacer-bottom">
-        <div class="card">
-          <div class="card-head-row">
-            <div>
-              <h3>Needs your attention</h3>
-              <p class="card-sub">Interviews, applicants, messages and urgent tasks</p>
-            </div>
-            <span class="pill" id="home-attention-count">0 items</span>
-          </div>
-          <div id="home-attention-list" class="stack-list"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-head-row">
-            <div>
-              <h3>Hiring</h3>
-              <p class="card-sub" id="pipeline-last-run"></p>
-            </div>
-            <button class="btn-text" id="btn-home-open-board">Open board <i data-lucide="arrow-right" class="mini-icon"></i></button>
-          </div>
-          <div id="home-stage-bar" class="stage-bar"></div>
-          <div class="quick-actions">
-            <button class="quick-action" data-quick="candidate"><i data-lucide="user-round-plus"></i><span>Add candidate</span></button>
-            <button class="quick-action" data-quick="task"><i data-lucide="list-plus"></i><span>New task</span></button>
-            <button class="quick-action" data-quick="channel"><i data-lucide="hash"></i><span>New channel</span></button>
-            <button class="quick-action" data-quick="sync"><i data-lucide="refresh-cw"></i><span>Sync all</span></button>
-          </div>
-        </div>
-      </div>
-
-      <div class="grid-4">
+      <div class="home-stats">
         <div class="card stat-card clickable-card" role="button" tabindex="0" data-jump="linkedin">
           <div class="stat-top"><h4>LinkedIn</h4><svg class="brand-svg" viewBox="0 0 24 24" aria-hidden="true"><use href="#logo-linkedin"/></svg></div>
           <div class="stat-value" id="home-linkedin-count">0 hired</div>
@@ -159,26 +137,86 @@
         </div>
       </div>
 
-      <div class="dashboard-split section-spacer-bottom">
-        <div class="card">
-          <div class="card-head-row">
-            <div>
-              <h3>New hires and their checklists</h3>
-              <p class="card-sub" id="home-workers-total">0 onboarded</p>
+      <div class="home-columns">
+        <div class="home-col" id="home-col-left">
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <h3>Needs your attention</h3>
+                <p class="card-sub" id="home-attention-sub">Applicants, messages and urgent tasks</p>
+              </div>
+              <span class="pill" id="home-attention-count">0 items</span>
             </div>
-            <button class="btn-secondary btn-sm btn-icon-text" id="btn-edit-onboarding"><i data-lucide="list-checks"></i><span>Edit checklist</span></button>
+            <div id="home-attention-list" class="stack-list"></div>
           </div>
-          <div id="home-pipeline-log" class="stack-list"></div>
+
+          <div class="card" data-perm="candidates.manage">
+            <div class="card-head-row">
+              <div>
+                <h3>Hiring</h3>
+                <p class="card-sub" id="pipeline-last-run"></p>
+              </div>
+              <button class="btn-text" id="btn-home-open-board">Open board <i data-lucide="arrow-right" class="mini-icon"></i></button>
+            </div>
+            <div id="home-stage-bar" class="stage-bar"></div>
+            <div id="home-hire-summary" class="home-hire-summary"></div>
+          </div>
+
+          <div class="card" data-perm="candidates.manage">
+            <div class="card-head-row">
+              <div>
+                <h3>New hires and their checklists</h3>
+                <p class="card-sub" id="home-workers-total">0 onboarded</p>
+              </div>
+              <button class="btn-secondary btn-sm btn-icon-text" id="btn-edit-onboarding" data-perm="onboarding.edit"><i data-lucide="list-checks"></i><span>Edit checklist</span></button>
+            </div>
+            <div id="home-pipeline-log" class="stack-list"></div>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="card-head-row"><h3>Upcoming interviews</h3></div>
-          <div id="home-interviews" class="stack-list"></div>
+        <div class="home-col" id="home-col-right">
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <h3>My tasks</h3>
+                <p class="card-sub" id="home-mytasks-sub">Your open ClickUp tasks</p>
+              </div>
+              <button class="btn-text" data-jump-btn="clickup">All tasks <i data-lucide="arrow-right" class="mini-icon"></i></button>
+            </div>
+            <div id="home-mytasks" class="stack-list"></div>
+          </div>
+
+          <div class="card" data-perm="candidates.manage">
+            <div class="card-head-row"><div><h3>Upcoming interviews</h3><p class="card-sub">Interviews planned with candidates</p></div></div>
+            <div id="home-interviews" class="stack-list"></div>
+          </div>
+
+          <div class="card" id="home-channels-card">
+            <div class="card-head-row">
+              <div>
+                <h3>Your Slack channels</h3>
+                <p class="card-sub" id="home-channels-sub">Channels you are in</p>
+              </div>
+              <button class="btn-text" data-jump-btn="slack">Open Slack <i data-lucide="arrow-right" class="mini-icon"></i></button>
+            </div>
+            <div id="home-channels" class="stack-list"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <h3 id="home-activity-title">Recent activity</h3>
+                <p class="card-sub" id="home-activity-sub">What you did in OmniDesk</p>
+              </div>
+              <button class="btn-text" data-jump-btn="audit">See all <i data-lucide="arrow-right" class="mini-icon"></i></button>
+            </div>
+            <div id="home-activity" class="stack-list"></div>
+          </div>
         </div>
       </div>
 
-      <div class="dashboard-split section-spacer-bottom is-even">
-        <div class="card">
+      <div class="home-charts">
+        <div class="card" data-perm="candidates.manage">
           <div class="card-head-row">
             <div>
               <h3>Hires per month</h3>
@@ -192,7 +230,7 @@
           <div class="card-head-row">
             <div>
               <h3>Tasks per week</h3>
-              <p class="card-sub">Tasks created and completed, last 8 weeks (by first day of the week)</p>
+              <p class="card-sub">Created and completed, last 8 weeks</p>
             </div>
           </div>
           <div id="chart-tasks" class="chart-box"></div>
@@ -205,21 +243,34 @@
       <div class="pane-header pane-header-row">
         <div>
           <h1>LinkedIn</h1>
-          <p>Applicants, messages and alerts from your LinkedIn emails</p>
+          <p id="li-subtitle">Applicants, messages and alerts from your LinkedIn emails</p>
         </div>
         <div class="header-actions">
           <span class="pill" id="linkedin-conn-pill">Account status</span>
         </div>
       </div>
 
-      <div class="grid-4">
-        <div class="card stat-card"><div class="stat-top"><h4>Messages to answer</h4><i data-lucide="mail" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-pending">0</div><p>Waiting for your reply</p></div>
-        <div class="card stat-card"><div class="stat-top"><h4>Open jobs</h4><i data-lucide="briefcase" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-jobs">0</div><p>Taking applicants now</p></div>
-        <div class="card stat-card"><div class="stat-top"><h4>Hired</h4><i data-lucide="check-circle-2" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-hired">0</div><p>Through OmniDesk</p></div>
-        <div class="card stat-card"><div class="stat-top"><h4>Candidates</h4><i data-lucide="users" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-workers">0</div><p>Not hired or rejected yet</p></div>
+      <div class="card li-profile section-spacer-bottom" id="li-profile-card">
+        <div class="li-profile-who" id="li-profile-who"></div>
+        <div class="li-profile-links" role="group" aria-label="Open LinkedIn">
+          <button class="btn-secondary btn-sm btn-icon-text" data-li-open="https://www.linkedin.com/in/me/"><i data-lucide="user-round"></i><span>My profile</span></button>
+          <button class="btn-secondary btn-sm btn-icon-text" data-li-open="https://www.linkedin.com/messaging/"><i data-lucide="message-circle"></i><span>Messages</span></button>
+          <button class="btn-secondary btn-sm btn-icon-text" data-li-open="https://www.linkedin.com/notifications/"><i data-lucide="bell"></i><span>Notifications</span></button>
+          <button class="btn-secondary btn-sm btn-icon-text" data-li-open="https://www.linkedin.com/mynetwork/"><i data-lucide="users"></i><span>My network</span></button>
+          <button class="btn-secondary btn-sm btn-icon-text" data-li-open="https://www.linkedin.com/jobs/"><i data-lucide="briefcase"></i><span>Jobs</span></button>
+        </div>
       </div>
 
-      <div class="card section-spacer-bottom">
+      <div class="grid-4">
+        <div class="card stat-card"><div class="stat-top"><h4>Messages to answer</h4><i data-lucide="mail" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-pending">0</div><p>Waiting for your reply</p></div>
+        <div class="card stat-card"><div class="stat-top"><h4>Open jobs</h4><i data-lucide="briefcase" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-jobs">0</div><p id="li-stat-jobs-sub">Taking applicants now</p></div>
+        <div class="card stat-card" data-perm="candidates.manage"><div class="stat-top"><h4>Hired</h4><i data-lucide="check-circle-2" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-hired">0</div><p>Through OmniDesk</p></div>
+        <div class="card stat-card" data-perm="candidates.manage"><div class="stat-top"><h4>Candidates</h4><i data-lucide="users" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-workers">0</div><p>Not hired or rejected yet</p></div>
+        <div class="card stat-card" data-perm-not="candidates.manage"><div class="stat-top"><h4>Invitations</h4><i data-lucide="user-plus" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-invites">0</div><p>People who want to connect</p></div>
+        <div class="card stat-card" data-perm-not="candidates.manage"><div class="stat-top"><h4>Unread LinkedIn mails</h4><i data-lucide="inbox" class="stat-lucide"></i></div><div class="stat-value" id="li-stat-mails">0</div><p>In your Gmail</p></div>
+      </div>
+
+      <div class="card section-spacer-bottom" data-perm="candidates.manage">
         <div class="card-head-row">
           <div>
             <h3>Candidates</h3>
@@ -239,16 +290,19 @@
           <div class="card-head-row">
             <div>
               <h3>Open jobs</h3>
-              <p class="card-sub">With their candidates and ClickUp project</p>
+              <p class="card-sub" id="li-jobs-sub">With their candidates and ClickUp project</p>
             </div>
-            <button class="btn-secondary btn-sm btn-icon-text" id="btn-li-new-job"><i data-lucide="briefcase-business"></i><span>New job</span></button>
+            <button class="btn-secondary btn-sm btn-icon-text" id="btn-li-new-job" data-perm="candidates.manage"><i data-lucide="briefcase-business"></i><span>New job</span></button>
           </div>
           <div id="li-jobs-list" class="stack-list"></div>
         </div>
 
         <div class="card">
           <div class="card-head-row">
-            <h3>LinkedIn messages</h3>
+            <div>
+              <h3>LinkedIn chats</h3>
+              <p class="card-sub">New messages, from LinkedIn's emails to you</p>
+            </div>
             <div class="filter-pills" id="linkedin-msg-filters">
               <button class="filter-pill active" data-filter="all">All</button>
               <button class="filter-pill" data-filter="pending">Pending</button>
@@ -263,12 +317,13 @@
         <div class="card">
           <div class="card-head-row">
             <div>
-              <h3>LinkedIn alerts</h3>
-              <p class="card-sub">Connection requests, profile views and job alerts</p>
+              <h3>LinkedIn notifications</h3>
+              <p class="card-sub">Invitations, mentions, profile views and more</p>
             </div>
             <div class="filter-pills" id="li-alert-filters">
               <button class="filter-pill active" data-kind="all">All</button>
               <button class="filter-pill" data-kind="invitation">Invites</button>
+              <button class="filter-pill" data-kind="activity">Activity</button>
               <button class="filter-pill" data-kind="profile">Views</button>
               <button class="filter-pill" data-kind="job">Jobs</button>
             </div>
@@ -276,6 +331,22 @@
           <div id="li-alerts-list" class="stack-list"></div>
         </div>
 
+        <div class="card">
+          <div class="card-head-row">
+            <div>
+              <h3>LinkedIn mails</h3>
+              <p class="card-sub" id="li-mails-sub">Every email LinkedIn sent you</p>
+            </div>
+            <div class="filter-pills" id="li-mail-filters">
+              <button class="filter-pill active" data-mails="all">All</button>
+              <button class="filter-pill" data-mails="unread">Unread</button>
+            </div>
+          </div>
+          <div id="li-mails-list" class="stack-list"></div>
+        </div>
+      </div>
+
+      <div class="section-spacer" data-perm="candidates.manage">
         <div class="card">
           <div class="card-head-row">
             <div>
@@ -289,8 +360,8 @@
 
       <div class="card section-spacer">
         <div class="card-head-row">
-          <h3>LinkedIn notifications</h3>
-          <span class="muted-text">Hiring &amp; message alerts</span>
+          <h3>OmniDesk updates</h3>
+          <span class="muted-text">What OmniDesk told you about LinkedIn</span>
         </div>
         <div id="linkedin-notifications-list" class="stack-list"></div>
       </div>
@@ -326,7 +397,10 @@
         <div class="card stat-card"><div class="stat-top"><h4>Completed</h4><i data-lucide="check-check" class="stat-lucide"></i></div><div class="stat-value status-done" id="cu-stat-completed">0</div><p>Finished</p></div>
       </div>
 
-      <div id="clickup-projects-chips" class="chip-row"></div>
+      <div class="chip-section" data-perm="hiring.run">
+        <span class="chip-section-label">Hire into a project</span>
+        <div id="clickup-projects-chips" class="chip-row"></div>
+      </div>
 
       <div class="card">
         <div class="card-head-row">
@@ -336,6 +410,10 @@
               <button class="filter-pill active" data-view="list"><i data-lucide="list" class="mini-icon"></i> List</button>
               <button class="filter-pill" data-view="board"><i data-lucide="kanban" class="mini-icon"></i> Board</button>
             </div>
+          </div>
+          <div class="search-inline cu-search">
+            <i data-lucide="search"></i>
+            <input type="search" id="cu-task-search" placeholder="Search tasks, projects, people" aria-label="Search tasks">
           </div>
           <div class="filter-pills" id="clickup-status-filters">
             <button class="filter-pill active" data-status="all">All</button>
@@ -348,7 +426,7 @@
         <div id="clickup-board" class="kanban kanban-3" hidden></div>
       </div>
 
-      <div class="dashboard-split section-spacer">
+      <div class="dashboard-split split-3 section-spacer">
         <div class="card">
           <div class="card-head-row">
             <h3>Task progress</h3>
@@ -428,7 +506,7 @@
             <i data-lucide="log-in"></i>
             <span>Join channel</span>
           </button>
-          <button class="btn-primary btn-icon-text" id="btn-new-channel">
+          <button class="btn-primary btn-icon-text" id="btn-new-channel" data-perm="slack.channel.create">
             <i data-lucide="hash"></i>
             <span>New channel</span>
           </button>
@@ -452,12 +530,23 @@
           <div id="slack-channels-list" class="stack-list section-spacer-sm"></div>
         </div>
 
-        <div class="card">
-          <div class="card-head-row">
-            <h3>Slack notifications</h3>
-            <span class="muted-text">Channel &amp; onboarding alerts</span>
+        <div class="split-stack">
+          <div class="card">
+            <div class="card-head-row">
+              <h3>Slack notifications</h3>
+              <span class="muted-text">Channel &amp; onboarding alerts</span>
+            </div>
+            <div id="slack-notifications-list" class="stack-list"></div>
           </div>
-          <div id="slack-notifications-list" class="stack-list"></div>
+          <div class="card">
+            <div class="card-head-row">
+              <div>
+                <h3>New hires in Slack</h3>
+                <p class="card-sub">Which new hires are in Slack, and how far their checklist is</p>
+              </div>
+            </div>
+            <div id="sl-onboarding-list" class="stack-list"></div>
+          </div>
         </div>
       </div>
 
@@ -493,25 +582,14 @@
         </div>
       </div>
 
-      <div class="dashboard-split section-spacer">
-        <div class="card">
-          <div class="card-head-row">
-            <div>
-              <h3>Members</h3>
-              <p class="card-sub" id="sl-members-meta">People in your Slack workspace</p>
-            </div>
+      <div class="card section-spacer">
+        <div class="card-head-row">
+          <div>
+            <h3>Members</h3>
+            <p class="card-sub" id="sl-members-meta">People in your Slack workspace</p>
           </div>
-          <div id="sl-members-list" class="members-grid"></div>
         </div>
-        <div class="card">
-          <div class="card-head-row">
-            <div>
-              <h3>New hires in Slack</h3>
-              <p class="card-sub">Which new hires are in Slack, and how far their checklist is</p>
-            </div>
-          </div>
-          <div id="sl-onboarding-list" class="stack-list"></div>
-        </div>
+        <div id="sl-members-list" class="members-grid"></div>
       </div>
     </section>
 
@@ -566,7 +644,7 @@
         </div>
       </div>
 
-      <div class="dashboard-split">
+      <div class="dashboard-split audit-split">
         <div class="card">
           <div class="card-head-row">
             <h3>Activity log</h3>
@@ -587,12 +665,12 @@
               <option value="workspace">Workspace</option>
             </select>
             <select id="audit-user" class="select-sm" aria-label="Person" hidden></select>
-            <label>From <input type="date" id="audit-from"></label>
+            <span class="audit-dates"><label>From <input type="date" id="audit-from"></label>
             <label>To <input type="date" id="audit-to"></label>
-            <button class="btn-text btn-sm" id="audit-clear">Clear</button>
+            <button class="btn-text btn-sm" id="audit-clear">Clear</button></span>
           </div>
           <div id="audit-logs-list" class="stack-list"></div>
-          <div class="pager">
+          <div class="pager" id="audit-pager">
             <button class="btn-secondary btn-sm" id="audit-prev">Newer</button>
             <span class="muted-text" id="audit-page">Page 1</span>
             <button class="btn-secondary btn-sm" id="audit-next">Older</button>
@@ -625,35 +703,35 @@
             </div>
           </div>
           <span class="settings-label">Settings</span>
-          <button class="settings-nav-btn active" data-settings="my-profile"><i data-lucide="user-round"></i><span>My Profile</span></button>
-          <button class="settings-nav-btn" data-settings="connected-accounts"><i data-lucide="plug-zap"></i><span>Connected Accounts</span></button>
+          <button class="settings-nav-btn active" data-settings="my-profile"><i data-lucide="user-round"></i><span>My profile</span></button>
+          <button class="settings-nav-btn" data-settings="connected-accounts"><i data-lucide="plug-zap"></i><span>Connected accounts</span></button>
           <button class="settings-nav-btn" data-settings="notifications"><i data-lucide="bell"></i><span>Notifications</span></button>
           <button class="settings-nav-btn" data-settings="security"><i data-lucide="shield"></i><span>Security</span></button>
           <div class="settings-sidebar-spacer"></div>
           <button class="btn-secondary btn-icon-text" id="btn-logout">
             <i data-lucide="log-out"></i>
-            <span>Sign Out</span>
+            <span>Sign out</span>
           </button>
         </div>
 
         <div class="settings-content">
           <div id="settings-my-profile" class="settings-section active">
-            <h2>My Profile</h2>
+            <h2>My profile</h2>
             <div class="settings-row">
               <div class="settings-info">
-                <h4>Profile Picture</h4>
+                <h4>Profile picture</h4>
                 <p>Upload a custom avatar displayed in your OmniDesk profile.</p>
               </div>
               <div class="settings-action">
                 <div class="avatar avatar-lg" id="profile-avatar-preview">S</div>
                 <input type="file" id="profile-avatar-input" accept="image/*" hidden>
-                <button class="btn-secondary btn-sm btn-icon-text" id="btn-upload-avatar"><i data-lucide="upload"></i><span>Upload Photo</span></button>
+                <button class="btn-secondary btn-sm btn-icon-text" id="btn-upload-avatar"><i data-lucide="upload"></i><span>Upload photo</span></button>
                 <button class="btn-text btn-sm" id="btn-remove-avatar" hidden>Remove</button>
               </div>
             </div>
             <div class="settings-row">
               <div class="settings-info">
-                <h4>Full Name</h4>
+                <h4>Full name</h4>
                 <p>The name displayed across the Devcubix workspace.</p>
               </div>
               <div class="settings-action">
@@ -664,17 +742,26 @@
             </div>
             <div class="settings-row">
               <div class="settings-info">
-                <h4>Email Address</h4>
+                <h4>Email address</h4>
                 <p>Primary contact for system notifications.</p>
               </div>
               <div class="settings-action">
                 <strong id="profile-email">Connect an account to display your email</strong>
               </div>
             </div>
+            <div class="settings-row">
+              <div class="settings-info">
+                <h4>Role</h4>
+                <p id="profile-role-info">What you can do in OmniDesk. An Admin can change it in Team &amp; activity.</p>
+              </div>
+              <div class="settings-action">
+                <span class="pill" id="profile-role">Employee</span>
+              </div>
+            </div>
           </div>
 
           <div id="settings-connected-accounts" class="settings-section">
-            <h2>Connected Accounts</h2>
+            <h2>Connected accounts</h2>
             <p class="accounts-intro">After the app owner configures each provider once, you can sign in directly on that provider's page. Never enter your account password here.</p>
 
             <div class="settings-row account-row" data-provider="gmail">
@@ -755,7 +842,7 @@
           </div>
 
           <div id="settings-notifications" class="settings-section">
-            <h2>Notification Settings</h2>
+            <h2>Notification settings</h2>
             <p class="accounts-intro">Choose which apps can send notifications and alerts inside OmniDesk.</p>
             <div class="settings-row">
               <div class="settings-info">
@@ -809,7 +896,7 @@
             </div>
             <div class="settings-row">
               <div class="settings-info">
-                <h4>Desktop Notification Popups</h4>
+                <h4>Desktop notification pop-ups</h4>
                 <p>Show native Windows toast alerts when enabled app events arrive.</p>
               </div>
               <label class="toggle-switch">
@@ -827,7 +914,7 @@
                 <p>Change your local OmniDesk database account password.</p>
               </div>
               <div class="settings-action">
-                <button class="btn-secondary btn-icon-text" id="btn-open-password-modal"><i data-lucide="key-round"></i><span>Change Password</span></button>
+                <button class="btn-secondary btn-icon-text" id="btn-open-password-modal"><i data-lucide="key-round"></i><span>Change password</span></button>
               </div>
             </div>
             <div class="settings-row">
@@ -861,22 +948,22 @@
   <div id="password-modal" class="modal-backdrop" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Change Password</h3>
+        <h3>Change password</h3>
         <button class="modal-close" data-close-modal="password-modal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <form id="password-form" class="modal-form">
         <label>
-          <span>Current Password</span>
+          <span>Current password</span>
           <input type="password" id="sec-current-pass" required placeholder="Enter current password">
         </label>
         <label>
-          <span>New Password</span>
+          <span>New password</span>
           <input type="password" id="sec-new-pass" required placeholder="Enter new password">
         </label>
         <p id="sec-pass-feedback" class="account-feedback"></p>
         <div class="modal-footer">
           <button type="button" class="btn-secondary" data-close-modal="password-modal">Cancel</button>
-          <button type="submit" class="btn-primary">Update Password</button>
+          <button type="submit" class="btn-primary">Update password</button>
         </div>
       </form>
     </div>
@@ -889,39 +976,74 @@
         <h3>Hire someone</h3>
         <button class="modal-close" data-close-modal="pipeline-modal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
-      <p class="modal-sub">Link them to a ClickUp project and add them to a Slack channel. You check every step before anything is sent.</p>
-      <form id="pipeline-form" class="modal-form">
-        <label>
-          <span>Name</span>
-          <input type="text" id="pipe-candidate-name" required placeholder="e.g. Ayesha Khan">
-        </label>
-        <label>
-          <span>Email (used to find them in ClickUp and Slack)</span>
-          <input type="email" id="pipe-candidate-email" placeholder="e.g. candidate@company.com">
-        </label>
-        <label>
-          <span>Job title</span>
-          <input type="text" id="pipe-candidate-role" required placeholder="e.g. Senior React Developer">
-        </label>
-        <label>
-          <span>ClickUp project or task</span>
-          <select id="pipe-clickup-task" required></select>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" id="pipe-add-slack">
-          <span>Also add them to a Slack channel</span>
-        </label>
-        <label id="pipe-slack-channel-wrap">
-          <span>Slack channel</span>
-          <select id="pipe-slack-channel"></select>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" id="pipe-clickup-checklist">
-          <span>Also put the onboarding checklist on the ClickUp task</span>
-        </label>
-        <div class="modal-footer">
-          <button type="button" class="btn-secondary" data-close-modal="pipeline-modal">Cancel</button>
-          <button type="submit" class="btn-primary" id="pipe-review">Review steps</button>
+      <ol class="wizard-steps" id="pipe-steps">
+        <li data-step="1"><span>1</span>Candidate</li>
+        <li data-step="2"><span>2</span>Task</li>
+        <li data-step="3"><span>3</span>Slack</li>
+        <li data-step="4"><span>4</span>Review</li>
+      </ol>
+      <form id="pipeline-form" class="modal-form" novalidate>
+        <section class="wizard-page" data-page="1">
+          <p class="modal-sub">ClickUp and Slack find people by email, so OmniDesk checks it first.</p>
+          <div class="form-grid-2">
+            <label>
+              <span>Full name</span>
+              <input type="text" id="pipe-candidate-name" required maxlength="100" placeholder="e.g. Ayesha Khan">
+            </label>
+            <label>
+              <span>Job title</span>
+              <input type="text" id="pipe-candidate-role" required maxlength="100" placeholder="e.g. Senior React Developer">
+            </label>
+          </div>
+          <label>
+            <span>Email</span>
+            <input type="email" id="pipe-candidate-email" required placeholder="e.g. ayesha@example.com">
+          </label>
+          <div id="pipe-email-check" class="check-status" hidden role="status" aria-live="polite"></div>
+          <label>
+            <span>LinkedIn profile link</span>
+            <input type="text" id="pipe-candidate-linkedin" required inputmode="url" placeholder="https://www.linkedin.com/in/their-name">
+          </label>
+          <div id="pipe-linkedin-check" class="check-status" hidden role="status" aria-live="polite"></div>
+        </section>
+
+        <section class="wizard-page" data-page="2" hidden>
+          <p class="modal-sub">What did you hire them for? OmniDesk adds them to this ClickUp task.</p>
+          <input type="search" id="pipe-task-search" class="pick-search" placeholder="Search tasks and lists…" aria-label="Search tasks and lists">
+          <div id="pipe-task-list" class="pick-list" role="listbox" aria-label="ClickUp tasks"></div>
+          <input type="hidden" id="pipe-clickup-task">
+          <label class="checkbox-row">
+            <input type="checkbox" id="pipe-clickup-checklist">
+            <span>Also put the onboarding checklist on the ClickUp task</span>
+          </label>
+        </section>
+
+        <section class="wizard-page" data-page="3" hidden>
+          <label class="checkbox-row">
+            <input type="checkbox" id="pipe-add-slack">
+            <span>Add them to a Slack channel</span>
+          </label>
+          <div id="pipe-slack-channel-wrap">
+            <input type="search" id="pipe-channel-search" class="pick-search" placeholder="Search channels…" aria-label="Search channels">
+            <div id="pipe-channel-list" class="pick-list" role="listbox" aria-label="Slack channels"></div>
+            <input type="hidden" id="pipe-slack-channel">
+          </div>
+          <label class="checkbox-row" id="pipe-welcome-row">
+            <input type="checkbox" id="pipe-welcome">
+            <span>Email them a welcome note from Gmail (with the task, the channel and, if needed, your Slack invite link)</span>
+          </label>
+          <label id="pipe-welcome-note-wrap" hidden>
+            <span>Your note (optional)</span>
+            <textarea id="pipe-welcome-note" rows="2" maxlength="1000" placeholder="e.g. Your first day is Monday at 10 am. Ask for Omar at the front desk."></textarea>
+          </label>
+        </section>
+
+        <div class="modal-footer modal-footer-split">
+          <button type="button" class="btn-text" id="pipe-step-back" hidden>Back</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn-secondary" data-close-modal="pipeline-modal">Cancel</button>
+            <button type="submit" class="btn-primary" id="pipe-review">Next</button>
+          </div>
         </div>
       </form>
 
@@ -956,8 +1078,8 @@
       </div>
       <form id="task-form" class="modal-form">
         <label>
-          <span>Task Title</span>
-          <input type="text" id="new-task-title" required placeholder="e.g. Build Auth Microservice">
+          <span>Task title</span>
+          <input type="text" id="new-task-title" required placeholder="e.g. Build the sign-in page">
         </label>
         <label>
           <span>Create in</span>
@@ -979,12 +1101,12 @@
         </div>
         <div class="form-grid-2" id="new-task-local">
           <label>
-            <span>Project Name</span>
+            <span>Project name</span>
             <input type="text" id="new-task-project" placeholder="e.g. Core Platform">
           </label>
           <label>
-            <span>Linked Slack Channel</span>
-            <input type="text" id="new-task-channel" placeholder="e.g. #proj-core-platform">
+            <span>Linked Slack channel</span>
+            <input type="text" id="new-task-channel" placeholder="e.g. proj-core-platform">
           </label>
         </div>
         <div class="form-grid-2">
@@ -1016,11 +1138,11 @@
         </div>
         <label>
           <span>Description</span>
-          <textarea id="new-task-desc" rows="2" placeholder="Project scope and deliverables..."></textarea>
+          <textarea id="new-task-desc" rows="2" placeholder="e.g. Scope and what to deliver"></textarea>
         </label>
         <div class="modal-footer">
           <button type="button" class="btn-secondary" data-close-modal="task-modal">Cancel</button>
-          <button type="submit" class="btn-primary">Create Task</button>
+          <button type="submit" class="btn-primary">Create task</button>
         </div>
       </form>
     </div>
@@ -1030,13 +1152,13 @@
   <div id="channel-modal" class="modal-backdrop" hidden>
     <div class="modal-card">
       <div class="modal-header">
-        <h3>Create Slack Channel</h3>
+        <h3>Create Slack channel</h3>
         <button class="modal-close" data-close-modal="channel-modal" aria-label="Close"><i data-lucide="x"></i></button>
       </div>
       <form id="channel-form" class="modal-form">
         <label>
-          <span>Channel Name</span>
-          <input type="text" id="new-channel-name" required placeholder="e.g. #proj-ai-assistant">
+          <span>Channel name</span>
+          <input type="text" id="new-channel-name" required placeholder="e.g. proj-ai-assistant">
         </label>
         <label>
           <span>Create in</span>
@@ -1050,12 +1172,12 @@
           <span>Private channel</span>
         </label>
         <label>
-          <span>Linked ClickUp Project</span>
+          <span>Linked ClickUp project</span>
           <input type="text" id="new-channel-project" placeholder="e.g. AI Assistant">
         </label>
         <div class="modal-footer">
           <button type="button" class="btn-secondary" data-close-modal="channel-modal">Cancel</button>
-          <button type="submit" class="btn-primary">Create Channel</button>
+          <button type="submit" class="btn-primary">Create channel</button>
         </div>
       </form>
     </div>
@@ -1135,13 +1257,19 @@
       <form id="candidate-form" class="modal-form">
         <div class="form-grid-2">
           <label><span>Full name</span><input type="text" id="cand-name" required placeholder="e.g. Ayesha Khan"></label>
-          <label><span>Email</span><input type="email" id="cand-email" placeholder="candidate@email.com"></label>
+          <label><span>Email</span><input type="email" id="cand-email" required placeholder="e.g. ayesha@example.com"></label>
         </div>
+        <div id="cand-email-check" class="check-status" hidden role="status" aria-live="polite"></div>
         <div class="form-grid-2">
           <label><span>Job</span><select id="cand-job"></select></label>
           <label><span>Stage</span><select id="cand-stage"></select></label>
         </div>
-        <label><span>LinkedIn profile URL</span><input type="url" id="cand-profile" placeholder="https://www.linkedin.com/in/..."></label>
+        <label><span>LinkedIn profile link</span><input type="text" id="cand-profile" required inputmode="url" placeholder="https://www.linkedin.com/in/their-name"></label>
+        <div id="cand-profile-check" class="check-status" hidden role="status" aria-live="polite"></div>
+        <div class="cand-section cand-hired" id="cand-hired" hidden>
+          <h4>Hired</h4>
+          <div id="cand-hired-body" class="stack-list"></div>
+        </div>
         <div class="cand-section"><h4>Rating</h4><div id="cand-rating" class="star-row"></div></div>
         <div id="cand-saved-only" class="cand-saved-only">
           <div class="cand-section">
@@ -1152,7 +1280,7 @@
         </div>
         <div class="cand-section">
           <h4>Notes</h4>
-          <textarea id="cand-notes" rows="2" placeholder="Interview notes, salary expectations, availability..." aria-label="New note"></textarea>
+          <textarea id="cand-notes" rows="2" placeholder="e.g. Interview notes, salary expectations, availability" aria-label="New note"></textarea>
           <button type="button" class="btn-secondary btn-sm" id="cand-add-note">Add note</button>
           <div id="cand-notes-list" class="stack-list"></div>
         </div>
@@ -1160,6 +1288,7 @@
           <button type="button" class="btn-text" id="cand-delete">Delete</button>
           <div class="modal-footer-right">
             <button type="button" class="btn-secondary" id="cand-write"><i data-lucide="mail" class="mini-icon"></i> Email</button>
+            <button type="button" class="btn-secondary" data-close-modal="candidate-modal">Cancel</button>
             <button type="button" class="btn-secondary" id="cand-hire"><i data-lucide="rocket" class="mini-icon"></i> Hire &amp; onboard</button>
             <button type="submit" class="btn-primary">Save</button>
           </div>
@@ -1223,7 +1352,7 @@
         <button type="submit" class="btn-primary btn-sm">Comment</button>
       </form>
       <div class="modal-footer">
-        <button type="button" class="btn-text btn-icon-text td-delete" id="td-delete"><i data-lucide="trash-2"></i><span>Delete</span></button>
+        <button type="button" class="btn-text btn-icon-text td-delete" id="td-delete" data-perm="clickup.task.delete"><i data-lucide="trash-2"></i><span>Delete</span></button>
         <button type="button" class="btn-secondary btn-icon-text" id="td-edit"><i data-lucide="pencil"></i><span>Edit</span></button>
         <button type="button" class="btn-secondary btn-icon-text" id="td-open-clickup"><i data-lucide="external-link"></i><span>Open in ClickUp</span></button>
       </div>
@@ -1234,11 +1363,11 @@
   <div id="command-palette-modal" class="modal-backdrop" hidden>
     <div class="modal-card command-card">
       <div class="command-search-row">
-        <i data-lucide="command"></i>
-        <input type="text" id="command-palette-input" placeholder="Type a command (e.g. Quick Onboard, Light Mode, Sync, ClickUp)...">
+        <i data-lucide="zap"></i>
+        <input type="text" id="command-palette-input" placeholder="Type a command, e.g. new task, email, light mode, settings" role="combobox" aria-controls="command-palette-list" aria-label="Command">
         <span class="muted-text">ESC</span>
       </div>
-      <div id="command-palette-list" class="stack-list"></div>
+      <div id="command-palette-list" class="stack-list" role="listbox"></div>
     </div>
   </div>
 
@@ -1275,6 +1404,7 @@
   <script src="renderer/accounts.js"></script>
   <script src="renderer/notifications.js"></script>
   <script src="renderer/home.js"></script>
+  <script src="renderer/candidate-check.js"></script>
   <script src="renderer/hiring.js"></script>
   <script src="renderer/join-requests.js"></script>
   <script src="renderer/linkedin-page.js"></script>

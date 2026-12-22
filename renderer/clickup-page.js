@@ -22,7 +22,7 @@ function renderClickUp() {
 
   const chips = document.getElementById('clickup-projects-chips');
   chips.replaceChildren();
-  (app.role === 'Admin' ? app.workspace.clickupProjects || [] : []).forEach(proj => {
+  (app.can('hiring.run') ? app.workspace.clickupProjects || [] : []).forEach(proj => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'project-chip';
@@ -34,10 +34,11 @@ function renderClickUp() {
 
   const list = document.getElementById('clickup-tasks-list');
   list.replaceChildren();
-  const filtered = tasks.filter(t => activeClickupFilter === 'all' || t.status === activeClickupFilter);
+  const searching = Boolean(document.getElementById('cu-task-search')?.value.trim());
+  const filtered = tasks.filter(t => (activeClickupFilter === 'all' || t.status === activeClickupFilter) && require('./clickup').taskMatches(t));
 
   if (!filtered.length) {
-    const msg = app.accounts.clickup?.connected
+    const msg = searching ? 'No tasks match your search.' : app.accounts.clickup?.connected
       ? 'No tasks found in this ClickUp filter. Click "Sync ClickUp" or "New task".'
       : 'Connect your ClickUp account in Settings → Connected Accounts to fetch live projects & tasks.';
     list.append(empty(msg));
@@ -87,7 +88,8 @@ function renderClickUp() {
     const info = document.createElement('div');
     info.className = 'sub-row-info';
     const pLabel = document.createElement('strong');
-    pLabel.textContent = `Priority: ${(task.priority || 'normal').toUpperCase()}`;
+    const pr = task.priority || 'normal';
+    pLabel.textContent = `Priority: ${pr.charAt(0).toUpperCase()}${pr.slice(1)}`;
     const cLabel = document.createElement('small');
     cLabel.textContent = `Linked Slack Channel: ${task.slackChannel || 'Not linked'}`;
     info.append(pLabel, cLabel);
@@ -182,7 +184,7 @@ function fillSpaces(selected) {
   const many = teams.length > 1;
   newListSpace.replaceChildren(
     ...spaces.map(s => h('option', { value: s.id, text: many ? `${s.workspace} / ${s.name}` : s.name })),
-    ...teams.map(t => h('option', { value: `${NEW_SPACE}${t.id}`, text: many ? `+ New Space in ${t.name}…` : '+ New Space…' })));
+    ...(app.can('clickup.space.create') ? teams.map(t => h('option', { value: `${NEW_SPACE}${t.id}`, text: many ? `+ New Space in ${t.name}…` : '+ New Space…' })) : []));
   if (selected) newListSpace.value = selected;
 }
 function syncSpaceFields() {
@@ -223,7 +225,7 @@ function openTaskModal(prefill = {}) {
   const projects = app.accounts.clickup?.connected ? app.workspace.clickupProjects : [];
   target.replaceChildren(
     ...projects.map(p => h('option', { value: p.id, text: `ClickUp: ${p.space} / ${p.name}` })),
-    ...(teamsFor().length ? [h('option', { value: NEW_LIST, text: '+ New ClickUp list…' })] : []),
+    ...(teamsFor().length && app.can('clickup.list.create') ? [h('option', { value: NEW_LIST, text: '+ New ClickUp list…' })] : []),
     h('option', { value: 'local', text: projects.length ? 'Only in OmniDesk (not sent to ClickUp)' : 'Only in OmniDesk (connect ClickUp to create it there)' }));
   form.reset();
   fillSpaces();
@@ -250,7 +252,7 @@ function openTaskModalKeep(projectId) {
 
 function localTask(values) {
   const project = document.getElementById('new-task-project').value.trim();
-  const channel = document.getElementById('new-task-channel').value.trim() || `proj-${project.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+  const channel = document.getElementById('new-task-channel').value.trim().replace(/^#/, '') || `proj-${project.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
   return {
     id: `task-${Date.now()}`, project, assignees: [], source: 'workspace', createdAt: new Date().toISOString(),
     title: values.title, status: values.status, priority: values.priority, dueAt: values.dueDate ? new Date(`${values.dueDate}T12:00:00`).toISOString() : '',

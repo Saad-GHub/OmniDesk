@@ -63,7 +63,7 @@ const root = document.documentElement;
 // ---------------------------------------------------------------- everything that follows the scroll
 const screen = document.getElementById('screen');
 const steps = [...document.querySelectorAll('.scene-step .card')].map(card => ({
-  card, section: card.closest('.scene-step'), beats: [...card.querySelectorAll('[data-at]')].map(node => ({ node, at: Number(node.dataset.at) }))
+  card, section: card.closest('.scene-step'), copy: card.closest('.scene-step').querySelector('.copy'), beats: [...card.querySelectorAll('[data-at]')].map(node => ({ node, at: Number(node.dataset.at) }))
 }));
 
 function follow() {
@@ -71,14 +71,19 @@ function follow() {
   const lag = scrollY - glide.y; // how far the softened position still has to go
   root.classList.toggle('live', !reduced.matches);
   if (reduced.matches) return;
-  for (const { card, section, beats } of steps) {
+  for (const { card, section, copy, beats } of steps) {
     const { top: realTop, height } = section.getBoundingClientRect();
     const top = realTop + lag;
     const bottom = top + height;
     if (top > tall * 1.3 || bottom < -tall * 0.3) continue;
     // Comes in while the section slides up, stays while it is pinned, leaves as the next one arrives.
-    card.style.setProperty('--in', (clamp((top - tall * 0.12) / (tall * 0.7)) ** 1.3).toFixed(3));
-    card.style.setProperty('--out', clamp((tall * 0.92 - bottom) / (tall * 0.55)).toFixed(3));
+    const enter = (clamp((top - tall * 0.12) / (tall * 0.7)) ** 1.3).toFixed(3);
+    const leave = clamp((tall * 0.92 - bottom) / (tall * 0.55)).toFixed(3);
+    for (const node of [card, copy]) {
+      if (!node) continue;
+      node.style.setProperty('--in', enter);
+      node.style.setProperty('--out', leave);
+    }
     const pinned = -top / (height - tall);
     let on = 0;
     for (const { node, at } of beats) {

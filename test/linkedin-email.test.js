@@ -77,3 +77,21 @@ test('Gmail previews are shown as plain text', () => {
   assert.equal(cleanSnippet('Ali &lt;a@b.com&gt; wrote'), 'Ali <a@b.com> wrote');
   assert.equal(cleanSnippet(undefined), '');
 });
+
+test('LinkedIn activity, network news and newsletters get their own kinds', () => {
+  const kind = subject => classifyLinkedInEmail({ id: 'x', from: 'LinkedIn <notifications-noreply@linkedin.com>', subject, snippet: '' }).kind;
+  assert.equal(kind('Sara Ahmed mentioned you in a comment'), 'activity');
+  assert.equal(kind('Bilal reacted to your post'), 'activity');
+  assert.equal(kind('Ali Raza wants to connect'), 'invitation');
+  assert.equal(kind('Omar started a new position'), 'network');
+  assert.equal(kind('Your weekly LinkedIn digest'), 'news');
+  assert.equal(kind('5 new jobs for you'), 'job');
+  assert.equal(kind('You have a new notification'), 'notification');
+});
+
+test('a classified email keeps its sender and Gmail labels', () => {
+  const item = classifyLinkedInEmail({ id: 'm1', from: 'Ali via LinkedIn <messages-noreply@linkedin.com>', subject: 'Ali sent you a message', labels: ['INBOX', 'UNREAD'] });
+  assert.equal(item.type, 'message');
+  assert.deepEqual(item.labels, ['INBOX', 'UNREAD']);
+  assert.match(item.from, /linkedin\.com/);
+});
