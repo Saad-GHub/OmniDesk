@@ -297,6 +297,12 @@ details[open]::details-content { height: auto; }
 .foot-top nav a { color: #dfe9ee; text-decoration: none; }
 .foot-top nav a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 .foot a:focus-visible { outline-color: #8fd3f2; }
+/* Everything in the footer sits in the middle */
+.solid.foot { text-align: center; }
+.foot-top { flex-direction: column; justify-content: center; gap: 18px; }
+.foot .wordmark { margin-right: 0; }
+.foot-top nav { justify-content: center; }
+.foot > p { max-width: 70ch; margin-inline: auto; }
 
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
