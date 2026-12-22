@@ -23,7 +23,7 @@ OmniDesk is a Windows desktop workspace built with **Electron** that brings conn
 ## Install (for users)
 
 1. Install **Microsoft SQL Server** (Express is enough) and create the database with [`schema.sql`](schema.sql).
-2. Download **`OmniDesk-Setup.exe`** from the [latest release](https://github.com/Saad-GHub/OmniDesk/releases/latest) and run it. Windows SmartScreen may warn because the installer is not code-signed: click **More info → Run anyway**.
+2. Download **`OmniDesk-Setup-2.0.0.exe`** (the number is the version) from the [latest release](https://github.com/Saad-GHub/OmniDesk/releases/latest) and run it. Windows SmartScreen may warn because the installer is not code-signed: click **More info → Run anyway**.
 3. Put your settings file at `%APPDATA%\OmniDesk\.env` (start from [`.env.example`](.env.example)).
 4. Open OmniDesk. The **first account you create becomes the Admin**.
 
@@ -214,7 +214,7 @@ OAUTH_REDIRECT_URI=https://localhost/omnidesk/oauth/callback
 - **Desktop OAuth Secrets:** Client secrets in a local desktop app are extractable; a production multi-user product should handle secret-bearing token exchanges on a backend server.
 - **Tests & Tooling:** `npm test`, `npm run lint` (ESLint), `npm run format` (Prettier).
 - **Installer:** `npm run dist` builds a Windows NSIS installer into `dist/`. `.env` is deliberately **not** packaged; for an installed copy, place your `.env` in `%APPDATA%\OmniDesk\.env`. The installer is not code-signed, so Windows SmartScreen shows a warning.
-- **Releasing:** raise `version` in `package.json`, commit, then push a matching tag (`git tag v2.0.0`, `git push origin v2.0.0`). GitHub builds the installer and publishes it; installed copies update from there. To upload by hand instead, attach `dist/OmniDesk-Setup.exe`, `dist/OmniDesk-Setup.exe.blockmap` and `dist/latest.yml` to the release (the updater needs `latest.yml`).
+- **Releasing:** raise `version` in `package.json`, commit, then push a matching tag (`git tag v2.0.0`, `git push origin v2.0.0`). GitHub builds the installer and publishes it; installed copies update from there. To upload by hand instead, attach `dist/OmniDesk-Setup-<version>.exe`, its `.blockmap` and `dist/latest.yml` to the release (the updater needs `latest.yml`).
 
 ---
 

@@ -76,7 +76,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "shortcutName": "OmniDesk",
-      "artifactName": "OmniDesk-Setup.${ext}"
+      "artifactName": "OmniDesk-Setup-${version}.${ext}"
     },
     "publish": [
       {
