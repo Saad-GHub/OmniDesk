@@ -308,6 +308,10 @@
             <i data-lucide="refresh-cw"></i>
             <span>Sync ClickUp</span>
           </button>
+          <button class="btn-secondary btn-icon-text" id="btn-join-task">
+            <i data-lucide="log-in"></i>
+            <span>Join task</span>
+          </button>
           <button class="btn-primary btn-icon-text" id="btn-new-task">
             <i data-lucide="plus"></i>
             <span>New task</span>
@@ -389,6 +393,17 @@
 
       <div class="card section-spacer">
         <div class="card-head-row">
+          <div>
+            <h3>Join requests</h3>
+            <p class="card-sub" id="clickup-requests-meta">People who asked to join a task you are in</p>
+          </div>
+          <button class="btn-secondary btn-sm btn-icon-text" id="btn-clickup-requests-refresh"><i data-lucide="refresh-cw"></i><span>Refresh</span></button>
+        </div>
+        <div id="clickup-requests" class="stack-list"></div>
+      </div>
+
+      <div class="card section-spacer">
+        <div class="card-head-row">
           <h3>ClickUp notifications</h3>
           <span class="muted-text">Task assignments &amp; status updates</span>
         </div>
@@ -408,6 +423,10 @@
           <button class="btn-secondary btn-icon-text" id="btn-sync-slack">
             <i data-lucide="refresh-cw"></i>
             <span>Sync Slack</span>
+          </button>
+          <button class="btn-secondary btn-icon-text" id="btn-join-channel">
+            <i data-lucide="log-in"></i>
+            <span>Join channel</span>
           </button>
           <button class="btn-primary btn-icon-text" id="btn-new-channel">
             <i data-lucide="hash"></i>
@@ -440,6 +459,17 @@
           </div>
           <div id="slack-notifications-list" class="stack-list"></div>
         </div>
+      </div>
+
+      <div class="card section-spacer">
+        <div class="card-head-row">
+          <div>
+            <h3>Join requests</h3>
+            <p class="card-sub" id="slack-requests-meta">People who asked to join a channel you are in</p>
+          </div>
+          <button class="btn-secondary btn-sm btn-icon-text" id="btn-slack-requests-refresh"><i data-lucide="refresh-cw"></i><span>Refresh</span></button>
+        </div>
+        <div id="slack-requests" class="stack-list"></div>
       </div>
 
       <div class="card section-spacer">
@@ -933,6 +963,20 @@
           <span>Create in</span>
           <select id="new-task-target"></select>
         </label>
+        <div class="form-grid-2" id="new-task-newlist" hidden>
+          <label>
+            <span>New list name</span>
+            <input type="text" id="new-task-list-name" maxlength="200" placeholder="e.g. Website Redesign">
+          </label>
+          <label>
+            <span>In Space</span>
+            <select id="new-task-list-space"></select>
+          </label>
+          <label id="new-task-space-wrap" hidden>
+            <span>New Space name</span>
+            <input type="text" id="new-task-space-name" maxlength="100" placeholder="e.g. Marketing">
+          </label>
+        </div>
         <div class="form-grid-2" id="new-task-local">
           <label>
             <span>Project Name</span>
@@ -966,6 +1010,10 @@
           <span>Due date (optional)</span>
           <input type="date" id="new-task-due">
         </label>
+        <div class="field-block" id="new-task-members-wrap" hidden>
+          <span class="field-label">Members (optional)</span>
+          <div id="new-task-members" class="member-picker"></div>
+        </div>
         <label>
           <span>Description</span>
           <textarea id="new-task-desc" rows="2" placeholder="Project scope and deliverables..."></textarea>
@@ -1008,6 +1056,62 @@
         <div class="modal-footer">
           <button type="button" class="btn-secondary" data-close-modal="channel-modal">Cancel</button>
           <button type="submit" class="btn-primary">Create Channel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Join a Slack channel -->
+  <div id="join-channel-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Join a Slack channel</h3>
+        <button class="modal-close" data-close-modal="join-channel-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="join-channel-form" class="modal-form">
+        <label>
+          <span>Channel link or name</span>
+          <input type="text" id="join-channel-ref" required autocomplete="off" spellcheck="false" placeholder="#design or https://app.slack.com/client/T…/C…">
+        </label>
+        <p class="form-hint">In Slack, right-click a channel and choose <strong>Copy link</strong>, then paste it here. You can also type the channel name. Public channels open at once. For a private channel you can send a join request, and a member approves it.</p>
+        <div class="request-box" id="join-channel-request" hidden>
+          <p id="join-channel-reason"></p>
+          <label>
+            <span>Message for the channel members (optional)</span>
+            <input type="text" id="join-channel-note" maxlength="300" placeholder="e.g. I am working on the website launch">
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="join-channel-modal">Cancel</button>
+          <button type="submit" class="btn-primary" id="join-channel-submit">Join channel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Join a ClickUp task -->
+  <div id="join-task-modal" class="modal-backdrop" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Join a ClickUp task</h3>
+        <button class="modal-close" data-close-modal="join-task-modal" aria-label="Close"><i data-lucide="x"></i></button>
+      </div>
+      <form id="join-task-form" class="modal-form">
+        <label>
+          <span>Task link or ID</span>
+          <input type="text" id="join-task-ref" required autocomplete="off" spellcheck="false" placeholder="https://app.clickup.com/t/86b0x1y2z or DEV-123">
+        </label>
+        <p class="form-hint">In ClickUp, open the task and click <strong>Copy link</strong> (or copy its ID), then paste it here. You become one of the task's assignees. If the task is in a space you cannot open, you can send a join request instead.</p>
+        <div class="request-box" id="join-task-request" hidden>
+          <p id="join-task-reason"></p>
+          <label>
+            <span>Message for the task's people (optional)</span>
+            <input type="text" id="join-task-note" maxlength="300" placeholder="e.g. I will help with the testing">
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" data-close-modal="join-task-modal">Cancel</button>
+          <button type="submit" class="btn-primary" id="join-task-submit">Join task</button>
         </div>
       </form>
     </div>
@@ -1095,6 +1199,23 @@
       <p class="modal-sub" id="td-meta"></p>
       <div class="filter-pills" id="td-status"></div>
       <p class="td-desc" id="td-desc"></p>
+      <div id="td-members-block" hidden>
+        <h4 class="td-section-title">Members</h4>
+        <div id="td-members" class="member-chips"></div>
+        <form id="td-member-form" class="inline-form">
+          <select id="td-member-select" aria-label="Add a member"></select>
+          <button type="submit" class="btn-secondary btn-sm">Add member</button>
+        </form>
+      </div>
+      <div id="td-extras" hidden>
+        <h4 class="td-section-title">Subtasks</h4>
+        <div id="td-subtasks" class="stack-list"></div>
+        <form id="td-subtask-form" class="inline-form">
+          <input type="text" id="td-subtask-input" maxlength="300" placeholder="Add a subtask…">
+          <button type="submit" class="btn-secondary btn-sm">Add</button>
+        </form>
+        <div id="td-checklists"></div>
+      </div>
       <h4 class="td-section-title">Comments</h4>
       <div id="td-comments" class="stack-list td-comments"></div>
       <form id="td-comment-form" class="inline-form">
@@ -1102,6 +1223,8 @@
         <button type="submit" class="btn-primary btn-sm">Comment</button>
       </form>
       <div class="modal-footer">
+        <button type="button" class="btn-text btn-icon-text td-delete" id="td-delete"><i data-lucide="trash-2"></i><span>Delete</span></button>
+        <button type="button" class="btn-secondary btn-icon-text" id="td-edit"><i data-lucide="pencil"></i><span>Edit</span></button>
         <button type="button" class="btn-secondary btn-icon-text" id="td-open-clickup"><i data-lucide="external-link"></i><span>Open in ClickUp</span></button>
       </div>
     </div>
@@ -1153,6 +1276,7 @@
   <script src="renderer/notifications.js"></script>
   <script src="renderer/home.js"></script>
   <script src="renderer/hiring.js"></script>
+  <script src="renderer/join-requests.js"></script>
   <script src="renderer/linkedin-page.js"></script>
   <script src="renderer/clickup-page.js"></script>
   <script src="renderer/slack-page.js"></script>

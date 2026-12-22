@@ -39,7 +39,7 @@ Declared in [`package.json`](package.json):
 - The hiring pipeline shows every step before it runs, and invites somebody to ClickUp only if you tick that box.
 - Sign-in locks a username after 5 failed attempts (30s, doubling up to 15 min, in memory until restart). Failed attempts are written to the audit log.
 - "Keep me signed in" lasts 14 days and stops working as soon as the password changes.
-- Disconnecting Gmail or Slack also revokes the token at the provider (LinkedIn/ClickUp: remove the app in their security settings).
+- Disconnecting Gmail, Slack or LinkedIn also revokes the token at the provider. ClickUp has no revoke API, so OmniDesk offers to open ClickUp's settings to remove it there.
 
 ---
 
@@ -48,12 +48,13 @@ Declared in [`package.json`](package.json):
 - **Accounts:** sign-up, sign-in, "Keep me signed in", recovery code for a forgotten password, two-step verification.
 - **Admin panel:** change roles, turn accounts off and on, reset passwords. There is always at least one active admin.
 - **Activity log:** search, category, person and date filters, pages, CSV export.
-- **Candidates:** Kanban board, rating, dated notes, resume, interviews with reminders and a Google Calendar link. Stored in SQL Server.
-- **Hiring pipeline:** preview, confirm, then ClickUp task, optional ClickUp invite, checklist and Slack channel. Each step reports its own result.
+- **Candidates:** Kanban board, rating, dated notes, resume, interviews with reminders. An interview can go straight into your Google Calendar, with the candidate invited by email and an optional Google Meet link; cancelling it cancels the event. Stored in SQL Server.
+- **Hiring pipeline:** preview, confirm, then ClickUp task, optional ClickUp invite, checklist and Slack channel. Each step reports its own result. A new hire who is not in Slack yet is emailed your Slack invite link (`SLACK_INVITE_LINK`), and added to their channel by the next Slack sync after they join.
 - **Onboarding checklist:** one editable template, and each new hire's own list on Home.
-- **Gmail:** inbox with filters, reading, replies, new emails and drafts; turn a message into a candidate or a task.
-- **ClickUp:** every workspace, space, folder and list; create tasks in a real list, change status, comment.
-- **Slack:** channels with their real members, chat, create public or private channels.
+- **Gmail:** inbox with filters, reading (marks as read), mark unread, archive, attachments saved where you choose, replies, new emails and drafts; turn a message into a candidate or a task.
+- **ClickUp:** every workspace, space, folder and list; create tasks in a real list (or a new list, and if needed a new Space, made right from the New task dialog) with members, edit or delete a task, subtasks and checklists, add or remove a task's members, change status, comment. **Join task:** paste a task link or ID to become one of its assignees; for a task you cannot open, send a join request.
+- **Slack:** channels with their real members, chat with threads, reactions and files, direct messages from the members list, leave a channel, create public or private channels, and join a public channel from its name or a pasted Slack link (needs `channels:write`). For a private channel, send a join request. New requests and answers show as notifications.
+- **Join requests:** Slack and ClickUp have no API to ask for access, so OmniDesk keeps these requests in the company database. Anyone in OmniDesk who is in that channel, or can open that task, sees the request on the Slack or ClickUp page and approves or declines it; OmniDesk then adds the person with the approver's own account (Slack invite needs `groups:write` for private channels).
 - **LinkedIn:** sign-in profile, plus job and message alerts read from LinkedIn emails in Gmail. LinkedIn offers no public API for applicants or messages.
 - **Home:** hires per month, tasks created and completed per week, sync status, upcoming interviews, items that need attention.
 - **Updates:** the installed app downloads new versions from GitHub Releases and installs them when it closes.
@@ -125,8 +126,8 @@ Add provider app credentials to `.env` and restart OmniDesk after any change. Ca
 
 | Provider | Environment Variables | Callback URI & Notes |
 | --- | --- | --- |
-| **Gmail** | `GOOGLE_CLIENT_ID`, optional `GOOGLE_CLIENT_SECRET` | Google OAuth **Desktop app** client; OmniDesk starts a temporary `127.0.0.1` callback on a free port. Enable Gmail API and add test users if the consent screen is in Testing. Requests `openid`, `email`, `profile`, `gmail.readonly`, `gmail.compose`. |
-| **Slack** | `SLACK_CLIENT_ID`, optional `SLACK_CLIENT_SECRET`, optional `SLACK_REDIRECT_URI` | `SLACK_REDIRECT_URI`, default `http://localhost:43821/omnidesk/oauth/callback`. Uses Slack OAuth v2 (`users:read`, `users:read.email`) with PKCE S256. Register the exact redirect URL and enable PKCE in your Slack app settings. List further scopes (channels, chat, creating channels) in `SLACK_EXTRA_USER_SCOPES`; see [`.env.example`](.env.example). |
+| **Gmail** | `GOOGLE_CLIENT_ID`, optional `GOOGLE_CLIENT_SECRET` | Google OAuth **Desktop app** client; OmniDesk starts a temporary `127.0.0.1` callback on a free port. Enable Gmail API and add test users if the consent screen is in Testing. Also enable the Google Calendar API. Requests `openid`, `email`, `profile`, `gmail.readonly`, `gmail.compose`, `gmail.modify`, `calendar.events`. |
+| **Slack** | `SLACK_CLIENT_ID`, optional `SLACK_CLIENT_SECRET`, optional `SLACK_REDIRECT_URI` | `SLACK_REDIRECT_URI`, default `http://localhost:43821/omnidesk/oauth/callback`. Uses Slack OAuth v2 (`users:read`, `users:read.email`) with PKCE S256. Register the exact redirect URL and enable PKCE in your Slack app settings. List further scopes (channels, chat, creating and joining channels) in `SLACK_EXTRA_USER_SCOPES`; see [`.env.example`](.env.example). |
 | **LinkedIn** | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Default: `https://localhost/omnidesk/oauth/callback`. Enable **Sign In with LinkedIn using OpenID Connect** and register the exact callback URL. |
 | **ClickUp** | `CLICKUP_CLIENT_ID`, `CLICKUP_CLIENT_SECRET` | Default: `https://localhost/omnidesk/oauth/callback`. Create an OAuth app and register the exact callback URL. |
 

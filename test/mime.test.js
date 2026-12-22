@@ -44,3 +44,15 @@ test('reads the plain part, or turns HTML into text', () => {
   assert.equal(mime.messageText({ parts: [{ mimeType: 'text/plain', body: { data: data('Plain') } }, html] }), 'Plain');
   assert.equal(mime.messageText({ parts: [{ mimeType: 'text/plain', filename: 'cv.txt', body: { data: data('attachment') } }] }), '');
 });
+
+test('lists attachments with their download IDs', () => {
+  const { messageAttachments } = require('../mime');
+  const payload = { mimeType: 'multipart/mixed', parts: [
+    { mimeType: 'text/plain', body: { data: 'aGk' } },
+    { mimeType: 'application/pdf', filename: 'cv.pdf', body: { attachmentId: 'A1', size: 2048 } },
+    { mimeType: 'multipart/alternative', parts: [{ mimeType: 'image/png', filename: 'photo.png', body: { attachmentId: 'A2', size: 10 } }] },
+    { mimeType: 'image/png', filename: 'inline.png', body: { data: 'xx' } }
+  ] };
+  assert.deepEqual(messageAttachments(payload).map(f => [f.filename, f.attachmentId, f.size]), [['cv.pdf', 'A1', 2048], ['photo.png', 'A2', 10]]);
+  assert.deepEqual(messageAttachments({ mimeType: 'text/plain', body: { data: 'aGk' } }), []);
+});

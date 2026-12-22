@@ -1,8 +1,9 @@
 omniDefine('slack-page', function (module, require) {
-// Slack page: channel list, workspace sync and creating channels.
+// Slack page: channel list, workspace sync, creating and joining channels.
 const app = require('./app');
 const sync = require('./sync');
 const { icon, empty, toast } = require('./shared');
+const joinRequests = require('./join-requests');
 
 const memberCount = channel => channel.memberCount ?? (channel.members || []).length;
 /** Slack's count can be higher than the names we have: bots, big channels, or no permission. */
@@ -115,6 +116,18 @@ function renderSlack() {
     });
     body.append(msgList);
 
+    if (channel.isMember === false) {
+      const joinButton = document.createElement('button');
+      joinButton.type = 'button';
+      joinButton.className = 'btn-primary btn-sm';
+      joinButton.textContent = 'Join channel';
+      joinButton.addEventListener('click', async () => {
+        joinButton.disabled = true;
+        try { await joinSlackChannel({ channelId: channel.id }); } finally { joinButton.disabled = false; }
+      });
+      body.append(joinButton);
+    }
+
     const chatButton = document.createElement('button');
     chatButton.type = 'button';
     chatButton.className = 'btn-secondary btn-sm';
@@ -126,6 +139,30 @@ function renderSlack() {
   });
 }
 
+/** New hires who were not in Slack yet: adds them to their channel once they have joined. */
+async function addWaitingHires() {
+  const w = app.workspace;
+  const keep = [];
+  for (const wait of w.slackWaiting || []) {
+    if (Date.now() - new Date(wait.since).getTime() > 30 * 864e5) continue; // gives up after 30 days
+    try {
+      const res = await app.invoke('slack-add-waiting-hire', wait);
+      if (!res.added) { keep.push(wait); continue; }
+      const worker = (w.hiredWorkers || []).find(h => h.id === wait.hireId);
+      if (worker) {
+        worker.slackChannel = wait.channelName;
+        const step = worker.checklist?.find(c => c.label === 'Added to Slack');
+        if (step && !step.done) Object.assign(step, { done: true, doneAt: new Date().toISOString() });
+      }
+      app.addNotification('slack', `${res.name} joined Slack`, `Added to ${wait.channelName}`);
+    } catch (error) {
+      console.warn('Waiting hire:', error);
+      keep.push(wait);
+    }
+  }
+  w.slackWaiting = keep;
+}
+
 sync.register('slack', async ({ manual }) => {
   const result = await app.invoke('sync-slack');
   const w = app.workspace;
@@ -135,6 +172,7 @@ sync.register('slack', async ({ manual }) => {
   // Keep the last known channels when Slack could not list them this time.
   const listed = result.channels.length || !(result.missingChannelsScope || result.warnings.length);
   if (listed) w.slackChannels = [...result.channels, ...w.slackChannels.filter(c => c.source !== 'slack-live')];
+  await addWaitingHires();
   if (manual) app.addNotification('slack', `Synced ${result.workspace.name}`, `${app.plural(w.slackMembers.length, 'member')}, ${app.plural(result.channels.length, 'channel')}`);
   app.saveWorkspace();
   return result;
@@ -187,5 +225,78 @@ form.addEventListener('submit', async event => {
   }
 });
 
-module.exports = { render: renderSlack };
+// ---------------------------------------------------------------- join channel
+/**
+ * Joins a channel from a pasted link or name, or { channelId } for a listed one.
+ * Returns the channel, { canRequest } for a private channel, or null when it did not work.
+ */
+async function joinSlackChannel(ref) {
+  try {
+    const result = await app.invoke('slack-join-channel', typeof ref === 'object' ? ref : { channel: ref });
+    if (result.canRequest) return { canRequest: result.canRequest };
+    if (result.missingScope) {
+      toast(`Slack needs the "${result.missingScope}" permission to join channels. Add it to your Slack app and to SLACK_EXTRA_USER_SCOPES in .env, then reconnect Slack.`, 'error');
+      return null;
+    }
+    const w = app.workspace;
+    const old = w.slackChannels.find(c => c.id === result.channel.id);
+    const channel = old
+      ? Object.assign(old, { isMember: true, memberCount: Math.max(result.channel.memberCount || 0, (old.memberCount || 0) + (result.already ? 0 : 1)) })
+      : { ...result.channel };
+    if (!old) w.slackChannels.unshift(channel);
+    if (!result.already) app.addNotification('slack', `Joined ${channel.name}`, 'You can now read and post here');
+    toast(result.already ? `You are already in ${channel.name}` : `Joined ${channel.name}`, 'success');
+    app.saveWorkspace();
+    app.renderAll();
+    return channel;
+  } catch (error) {
+    app.reportError(error, 'Could not join the channel');
+    return null;
+  }
+}
+app.joinSlackChannel = joinSlackChannel;
+
+// A private channel cannot be joined directly: the dialog then turns into a join request.
+const joinForm = document.getElementById('join-channel-form');
+const joinSubmit = document.getElementById('join-channel-submit');
+let requestFor = null; // channel ID the request would be for
+function setRequestMode(info) {
+  requestFor = info?.channelId || null;
+  document.getElementById('join-channel-request').hidden = !requestFor;
+  document.getElementById('join-channel-reason').textContent = info ? `${info.reason} You can ask its members to add you: they see your request on their Slack page in OmniDesk.` : '';
+  joinSubmit.textContent = requestFor ? 'Send join request' : 'Join channel';
+}
+document.getElementById('join-channel-ref').addEventListener('input', () => setRequestMode(null));
+
+document.getElementById('btn-join-channel').addEventListener('click', () => {
+  if (!app.accounts.slack?.connected) { toast('Connect Slack in Settings first.', 'error'); return; }
+  joinForm.reset();
+  setRequestMode(null);
+  document.getElementById('join-channel-modal').hidden = false;
+  document.getElementById('join-channel-ref').focus();
+});
+
+joinForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  joinSubmit.disabled = true;
+  try {
+    if (requestFor) {
+      if (await joinRequests.send('slack', { channelId: requestFor, note: document.getElementById('join-channel-note').value })) {
+        document.getElementById('join-channel-modal').hidden = true;
+      }
+      return;
+    }
+    const result = await joinSlackChannel(document.getElementById('join-channel-ref').value.trim());
+    if (result?.canRequest) { setRequestMode(result.canRequest); document.getElementById('join-channel-note').focus(); return; }
+    if (result) {
+      document.getElementById('join-channel-modal').hidden = true;
+      window.omniViews?.openChannel?.(result.id);
+    }
+  } finally {
+    joinSubmit.disabled = false;
+  }
+});
+document.getElementById('btn-slack-requests-refresh').addEventListener('click', () => joinRequests.refresh('slack', true));
+
+module.exports = { render: renderSlack, joinSlackChannel };
 });

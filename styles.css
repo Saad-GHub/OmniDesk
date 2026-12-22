@@ -1016,3 +1016,73 @@ i.series-2 { background: var(--series-2); }
   .settings-row { align-items: flex-start; flex-direction: column; }
   .account-row .settings-info p { padding-left: 0; }
 }
+
+/* Slack: channels you are not in yet */
+.chat-channel-join { font-size: 11.5px; font-weight: 600; color: var(--info); padding: 1px 7px; border-radius: 999px; background: color-mix(in oklab, var(--info) 12%, transparent); }
+.join-notice { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: var(--radius); background: color-mix(in oklab, var(--info) 7%, var(--panel)); border: 1px solid color-mix(in oklab, var(--info) 28%, transparent); }
+.join-notice > svg { width: 18px; height: 18px; color: var(--info); flex-shrink: 0; }
+.join-notice > div { flex: 1; }
+.join-notice strong { display: block; font-size: 14px; }
+.join-notice small { font-size: 13.5px; color: var(--muted); }
+.form-hint { margin: -4px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* Join requests (Slack channels, ClickUp tasks) */
+.request-box { display: grid; gap: 10px; padding: 12px 14px; border-radius: var(--radius); background: color-mix(in oklab, var(--warning) 7%, var(--panel)); border: 1px solid color-mix(in oklab, var(--warning) 28%, transparent); }
+.request-box p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text); }
+.request-row { align-items: center; gap: 12px; }
+.request-row > .mini-icon { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; }
+.request-row .sub-row-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+/* ClickUp task members */
+.field-block { display: grid; gap: 6px; }
+.field-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.member-picker { display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow: auto; padding: 2px; }
+.modal-form .member-option { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--stroke); background: var(--panel-sunken); font-size: 13px; cursor: pointer; }
+.modal-form .member-option:has(input:checked) { border-color: color-mix(in oklab, var(--info) 55%, transparent); background: color-mix(in oklab, var(--info) 12%, var(--panel)); }
+.modal-form .member-option input { width: auto; height: auto; box-shadow: none; padding: 0; margin: 0; accent-color: var(--info); }
+.member-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.member-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 4px; border-radius: 999px; border: 1px solid var(--stroke); background: var(--panel-sunken); font-size: 13px; }
+.member-chip-remove { display: inline-grid; place-items: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); cursor: pointer; }
+.member-chip-remove:hover { background: var(--panel-hover); color: var(--danger); }
+.member-chip-remove svg { width: 12px; height: 12px; }
+#td-member-select { flex: 1; min-width: 0; }
+#td-member-form { margin: 0 0 18px; }
+.request-row .sub-row-info { flex: 1; min-width: 0; text-align: left; }
+
+/* Gmail attachments */
+.email-attachments { margin-top: 16px; }
+.attachment-row { align-items: center; gap: 10px; }
+.attachment-row .sub-row-info { flex: 1; min-width: 0; }
+.attachment-row .sub-row-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ClickUp subtasks and checklists */
+.status-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: var(--muted); }
+.status-dot.status-in-progress { background: var(--warning); }
+.status-dot.status-completed { background: var(--success); }
+#td-subtasks .sub-row { align-items: center; gap: 10px; }
+#td-subtasks .sub-row-info { flex: 1; min-width: 0; }
+#td-subtask-form { margin: 8px 0 18px; }
+.td-checklist { margin-bottom: 16px; }
+.checklist-item { display: flex; align-items: center; gap: 9px; padding: 5px 2px; font-size: 14px; cursor: pointer; }
+.checklist-item input { width: 16px; height: 16px; accent-color: var(--success); }
+.checklist-item.done span { color: var(--muted); text-decoration: line-through; }
+.td-delete { margin-right: auto; color: var(--danger); }
+
+/* Slack threads, reactions and files */
+.chat-msg-head { position: relative; }
+.chat-msg-tools { display: none; gap: 2px; margin-left: auto; }
+.chat-msg:hover .chat-msg-tools, .chat-msg:focus-within .chat-msg-tools { display: inline-flex; }
+.chat-tool { padding: 2px 6px; border: 1px solid var(--stroke); border-radius: 6px; background: var(--panel-raised); color: var(--text); font-size: 13px; line-height: 1.3; cursor: pointer; }
+.chat-tool:hover { background: var(--panel-hover); }
+.chat-tool-text { font-size: 12px; font-weight: 600; }
+.chat-reactions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.chat-reaction { padding: 1px 8px; border-radius: 999px; border: 1px solid var(--stroke); background: var(--panel-sunken); color: var(--text); font-size: 12.5px; cursor: pointer; }
+.chat-reaction.mine { border-color: color-mix(in oklab, var(--info) 60%, transparent); background: color-mix(in oklab, var(--info) 14%, var(--panel)); }
+.chat-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chat-file { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 10px; border-radius: var(--radius-sm); border: 1px solid var(--stroke); background: var(--panel-sunken); color: var(--text); font-size: 13px; cursor: pointer; }
+.chat-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-file small { color: var(--muted); }
+.chat-replies { margin-top: 4px; padding-left: 0; }
+.thread-messages { max-height: 50vh; min-height: 120px; }
+
+#new-task-space-wrap { grid-column: 1 / -1; }

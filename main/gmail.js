@@ -1,7 +1,12 @@
-// Gmail: inbox lists, LinkedIn notification feed, reading, drafting and sending.
+// Gmail: inbox lists, LinkedIn notification feed, reading, labels (read, archive, star),
+// attachments, drafting and sending.
 const { apiJson, jsonBody, collectPages, mapLimit } = require('./api');
 const { buildLinkedInFeed, isFromLinkedIn } = require('../linkedin-email');
-const { buildMessage, toGmailRaw, messageText, cleanSnippet, replySubject, parseRecipients } = require('../mime');
+const { buildMessage, toGmailRaw, messageText, messageAttachments, cleanSnippet, replySubject, parseRecipients } = require('../mime');
+const { app, dialog, shell } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const state = require('./state');
 const { recordActivity } = require('./db');
 const { handle, requireUser } = require('./ipc');
 const { accessToken, requireSaved, markSynced } = require('./accounts');
@@ -88,7 +93,59 @@ handle('gmail-read', async ({ messageId }) => {
   const token = await accessToken('gmail');
   const item = await apiJson(`${API}/messages/${encodeURIComponent(String(messageId))}?format=full`, token);
   const headers = headerMap(item);
-  return { ...toEmail(item), to: headers.to || '', replyTo: headers['reply-to'] || headers.from || '', text: messageText(item.payload).slice(0, 50000) };
+  return {
+    ...toEmail(item),
+    to: headers.to || '',
+    replyTo: headers['reply-to'] || headers.from || '',
+    text: messageText(item.payload).slice(0, 50000),
+    attachments: messageAttachments(item.payload)
+  };
+});
+
+// Labels: read / unread, archive / back to inbox, star. Needs the gmail.modify permission.
+const LABEL_CHANGES = {
+  read: { removeLabelIds: ['UNREAD'] },
+  unread: { addLabelIds: ['UNREAD'] },
+  archive: { removeLabelIds: ['INBOX'] },
+  inbox: { addLabelIds: ['INBOX'] },
+  star: { addLabelIds: ['STARRED'] },
+  unstar: { removeLabelIds: ['STARRED'] }
+};
+const scopeProblem = error => error.status === 403 && /scope|permission/i.test(error.message);
+
+handle('gmail-modify', async ({ messageId, action }) => {
+  const change = LABEL_CHANGES[action];
+  if (!change || !messageId) throw new Error('Unknown email action.');
+  const token = await accessToken('gmail');
+  try {
+    const item = await apiJson(`${API}/messages/${encodeURIComponent(String(messageId))}/modify`, token, jsonBody('POST', change));
+    if (action === 'archive') await recordActivity('gmail', 'Archived email', String(messageId));
+    return { done: true, labels: item.labelIds || [] };
+  } catch (error) {
+    if (scopeProblem(error)) return { missingScope: 'gmail.modify' };
+    throw error;
+  }
+});
+
+const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024; // Gmail's own limit
+/** A file name that is safe to save on Windows. */
+const safeName = name => [...String(name || 'attachment')].map(c => (c.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(c) ? '_' : c)).join('').replace(/^\.+/, '').slice(0, 150) || 'attachment';
+
+// Saves an attachment where the person chooses, then shows it in File Explorer (never runs it).
+handle('gmail-attachment-save', async ({ messageId, attachmentId, filename }) => {
+  if (!messageId || !attachmentId) throw new Error('This attachment is missing.');
+  const token = await accessToken('gmail');
+  const { canceled, filePath } = await dialog.showSaveDialog(state.mainWindow, {
+    title: 'Save attachment', defaultPath: path.join(app.getPath('downloads'), safeName(filename))
+  });
+  if (canceled || !filePath) return { saved: false };
+  const part = await apiJson(`${API}/messages/${encodeURIComponent(String(messageId))}/attachments/${encodeURIComponent(String(attachmentId))}`, token);
+  const bytes = Buffer.from(String(part.data || ''), 'base64url');
+  if (bytes.length > MAX_ATTACHMENT_BYTES) throw new Error('This attachment is larger than 25 MB.');
+  fs.writeFileSync(filePath, bytes);
+  shell.showItemInFolder(filePath);
+  await recordActivity('gmail', 'Saved attachment', safeName(filename));
+  return { saved: true, name: path.basename(filePath) };
 });
 
 // Sends an email or saves it as a draft (needs the gmail.compose permission).

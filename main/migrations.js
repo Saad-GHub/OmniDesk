@@ -46,5 +46,27 @@ module.exports = [
      UpdatedAt DATETIME NOT NULL CONSTRAINT DF_Candidates_UpdatedAt DEFAULT GETDATE(),
      CONSTRAINT PK_Candidates PRIMARY KEY (UserID, CandidateID),
      CONSTRAINT FK_Candidates_Users FOREIGN KEY (UserID) REFERENCES dbo.Users (UserID)
-   );`
+   );`,
+  // Requests to be added to a private Slack channel or a ClickUp task; someone with access approves them.
+  `IF OBJECT_ID('dbo.AccessRequests', 'U') IS NULL
+   CREATE TABLE dbo.AccessRequests (
+     RequestID INT IDENTITY(1,1) PRIMARY KEY,
+     Provider VARCHAR(10) NOT NULL,             -- slack | clickup
+     TeamID VARCHAR(40) NOT NULL,               -- Slack workspace or ClickUp Workspace ('' when not known)
+     TargetID VARCHAR(64) NOT NULL,             -- channel ID, task ID or custom task ID
+     TargetName NVARCHAR(200) NULL,
+     RequesterID INT NOT NULL,
+     RequesterName VARCHAR(50) NOT NULL,
+     RequesterExternalID VARCHAR(64) NOT NULL,  -- the requester's own Slack or ClickUp user ID
+     RequesterLabel NVARCHAR(150) NULL,         -- the requester's name in Slack or ClickUp
+     RequesterEmail NVARCHAR(254) NULL,         -- the requester's email there, for a ClickUp Workspace invite
+     Note NVARCHAR(300) NULL,
+     Status VARCHAR(10) NOT NULL CONSTRAINT DF_AccessRequests_Status DEFAULT 'pending',
+     DecidedBy VARCHAR(50) NULL,
+     CreatedAt DATETIME NOT NULL CONSTRAINT DF_AccessRequests_CreatedAt DEFAULT GETDATE(),
+     DecidedAt DATETIME NULL,
+     CONSTRAINT FK_AccessRequests_Users FOREIGN KEY (RequesterID) REFERENCES dbo.Users (UserID)
+   );`,
+  `IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_AccessRequests_Open')
+   CREATE INDEX IX_AccessRequests_Open ON dbo.AccessRequests (Provider, Status, CreatedAt DESC);`
 ];

@@ -17,9 +17,13 @@ function createDefaultWorkspace() {
     detectedCandidates: [],
     clickupProjects: [],
     clickupTasks: [],
+    clickupMembers: [],
+    clickupSpaces: [],
+    clickupTeams: [],
     slackWorkspace: null,
     slackMembers: [],
     slackChannels: [],
+    slackWaiting: [], // new hires to add to a channel once they join Slack
     slackMissingChannelsScope: false,
     hiredWorkers: [],
     notifications: [],

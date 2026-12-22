@@ -81,6 +81,20 @@ function messageText(payload) {
   return text.replace(/\r\n/g, '\n').replace(/(?:\u200b|\u200c|\u00ad|\u034f)+/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+/** Files attached to a Gmail message: name, type, size and the ID to download it with. */
+function messageAttachments(payload) {
+  const files = [];
+  const walk = part => {
+    if (!part) return;
+    if (part.filename && part.body?.attachmentId) {
+      files.push({ attachmentId: part.body.attachmentId, filename: part.filename, mimeType: part.mimeType || '', size: Number(part.body.size) || 0 });
+    }
+    (part.parts || []).forEach(walk);
+  };
+  walk(payload);
+  return files.slice(0, 50);
+}
+
 const replySubject = subject => (/^re:/i.test(oneLine(subject)) ? oneLine(subject) : `Re: ${oneLine(subject)}`);
 
-module.exports = { encodeHeader, parseRecipients, buildMessage, toGmailRaw, cleanSnippet, htmlToText, messageText, replySubject };
+module.exports = { encodeHeader, parseRecipients, buildMessage, toGmailRaw, cleanSnippet, htmlToText, messageText, messageAttachments, replySubject };

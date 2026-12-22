@@ -1,7 +1,7 @@
 omniDefine('clickup', function (module, require) {
 // ClickUp page additions: Kanban board with drag-to-update, task detail (comments),
 // team workload and the urgent/high priority list.
-const { h, icon, avatar, toast, openExternal, empty, dropZone, draggable, setActivePill } = require('./shared');
+const { h, icon, avatar, toast, openExternal, empty, dropZone, draggable, setActivePill, openDialog, confirmDialog } = require('./shared');
 
 const COLUMNS = [
   { id: 'todo', label: 'To Do', icon: 'circle-dashed' },
@@ -176,10 +176,192 @@ function openTaskDetail(id) {
   ].filter(Boolean).join(' · ');
   document.getElementById('td-desc').textContent = task.description || 'No description.';
   renderDetailStatus(task);
+  renderMembers(task);
+  loadExtras(task);
   document.getElementById('td-open-clickup').hidden = !isLive(task);
   document.getElementById('td-comment-input').value = '';
   document.getElementById('task-detail-modal').hidden = false;
   loadComments(task);
+}
+
+// ---------------------------------------------------------------- task members (ClickUp assignees)
+const teamMembers = task => (ws().clickupMembers || []).filter(m => !task.teamId || String(m.teamId) === String(task.teamId));
+
+function renderMembers(task) {
+  const block = document.getElementById('td-members-block');
+  if (!block) return;
+  block.hidden = !isLive(task);
+  if (!isLive(task)) return;
+  const ids = task.assigneeIds || [];
+  const names = task.assignees || [];
+  const chips = names.map((name, i) => {
+    const chip = h('span', { class: 'member-chip' }, avatar(name, 'xs'), h('span', { text: name }));
+    if (ids[i] !== undefined) {
+      const remove = h('button', { type: 'button', class: 'member-chip-remove', title: `Remove ${name}`, 'aria-label': `Remove ${name}` }, icon('x'));
+      remove.addEventListener('click', () => changeMembers(task, { remove: [ids[i]] }, remove));
+      chip.append(remove);
+    }
+    return chip;
+  });
+  document.getElementById('td-members').replaceChildren(...(chips.length ? chips : [h('span', { class: 'muted-text', text: 'Nobody is on this task yet.' })]));
+  const select = document.getElementById('td-member-select');
+  const others = teamMembers(task).filter(m => !ids.map(String).includes(String(m.id)));
+  select.replaceChildren(
+    h('option', { value: '', text: others.length ? 'Choose someone to add…' : 'Sync ClickUp to load your team' }),
+    ...others.map(m => h('option', { value: String(m.id), text: m.username || m.email })));
+  select.disabled = !others.length;
+}
+
+async function changeMembers(task, change, button) {
+  if (button) button.disabled = true;
+  try {
+    const res = await omni().invoke('clickup-task-members', { taskId: task.id, ...change });
+    Object.assign(task, { assignees: res.task.assignees, assigneeIds: res.task.assigneeIds });
+    omni().saveWorkspace();
+    omni().renderAll();
+    if (detailId === task.id) {
+      renderMembers(task);
+      document.getElementById('td-meta').textContent = document.getElementById('td-meta').textContent
+        .replace(/Assigned: [^·]*· |Unassigned · /, task.assignees.length ? `Assigned: ${task.assignees.join(', ')} · ` : 'Unassigned · ');
+    }
+    toast(change.add ? 'Member added in ClickUp' : 'Member removed in ClickUp', 'success');
+  } catch (error) {
+    toast(`ClickUp: ${omni().readableError(error)}`, 'error');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------- subtasks and checklists
+let extras = { subtasks: [], checklists: [] };
+
+function renderExtras(task, note = '') {
+  const box = document.getElementById('td-extras');
+  if (!box) return;
+  box.hidden = !isLive(task);
+  if (!isLive(task)) return;
+  const subs = document.getElementById('td-subtasks');
+  subs.replaceChildren(...(note ? [empty(note)] : extras.subtasks.length ? extras.subtasks.map(st => h('div', { class: 'sub-row' },
+    h('span', { class: `status-dot status-${st.status}`, title: st.status }),
+    h('div', { class: 'sub-row-info' }, h('strong', { text: st.title }), h('small', { text: st.assignees.join(', ') || 'Unassigned' })),
+    omni().makePill(st.status === 'completed' ? 'Done' : st.status === 'in-progress' ? 'In progress' : 'To do', st.status === 'completed' ? 'pill-completed' : 'pill-todo'))) : [h('p', { class: 'muted-text', text: 'No subtasks.' })]));
+  document.getElementById('td-checklists').replaceChildren(...extras.checklists.map(list => {
+    const done = list.items.filter(i => i.resolved).length;
+    const input = h('input', { type: 'text', maxlength: '300', placeholder: `Add to ${list.name}…` });
+    const form = h('form', { class: 'inline-form' }, input, h('button', { type: 'submit', class: 'btn-secondary btn-sm', text: 'Add' }));
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const name = input.value.trim();
+      if (!name) return;
+      try {
+        const res = await omni().invoke('clickup-checklist-item', { checklistId: list.id, name, add: true });
+        list.items.push(res.item);
+        renderExtras(task);
+      } catch (error) { toast(`ClickUp: ${omni().readableError(error)}`, 'error'); }
+    });
+    return h('div', { class: 'td-checklist' },
+      h('h4', { class: 'td-section-title', text: `${list.name} (${done}/${list.items.length})` }),
+      ...list.items.map(item => {
+        const box = h('input', { type: 'checkbox' });
+        box.checked = item.resolved;
+        box.addEventListener('change', async () => {
+          box.disabled = true;
+          try {
+            await omni().invoke('clickup-checklist-item', { checklistId: list.id, itemId: item.id, resolved: box.checked });
+            item.resolved = box.checked;
+            renderExtras(task);
+          } catch (error) {
+            box.checked = !box.checked;
+            toast(`ClickUp: ${omni().readableError(error)}`, 'error');
+          } finally { box.disabled = false; }
+        });
+        return h('label', { class: `checklist-item${item.resolved ? ' done' : ''}` }, box, h('span', { text: item.name }));
+      }),
+      form);
+  }));
+}
+
+async function loadExtras(task) {
+  extras = { subtasks: [], checklists: [] };
+  if (!isLive(task)) { renderExtras(task); return; }
+  renderExtras(task, 'Loading subtasks…');
+  try {
+    const res = await omni().invoke('clickup-task-extras', { taskId: task.id });
+    if (detailId !== task.id) return;
+    extras = res;
+    renderExtras(task);
+  } catch (error) {
+    if (detailId === task.id) renderExtras(task, `Could not load subtasks: ${omni().readableError(error)}`);
+  }
+}
+
+async function addSubtask(e) {
+  e.preventDefault();
+  const task = findTask(detailId);
+  const input = document.getElementById('td-subtask-input');
+  const title = input.value.trim();
+  if (!task || !title) return;
+  try {
+    const res = await omni().invoke('clickup-create-subtask', { taskId: task.id, title });
+    input.value = '';
+    extras.subtasks.push(res.subtask);
+    renderExtras(task);
+    toast('Subtask added in ClickUp', 'success');
+  } catch (error) { toast(`ClickUp: ${omni().readableError(error)}`, 'error'); }
+}
+
+// ---------------------------------------------------------------- edit and delete
+const dateInput = iso => (iso ? new Date(new Date(iso).getTime() - new Date(iso).getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '');
+
+function editTask() {
+  const task = findTask(detailId);
+  if (!task) return;
+  const title = h('input', { type: 'text', maxlength: '300', value: task.title, required: true });
+  const desc = h('textarea', { rows: '4', maxlength: '5000' });
+  desc.value = task.description || '';
+  const priority = h('select', {}, ['urgent', 'high', 'normal', 'low'].map(p => h('option', { value: p, text: p[0].toUpperCase() + p.slice(1) })));
+  priority.value = task.priority || 'normal';
+  const due = h('input', { type: 'date', value: dateInput(task.dueAt) });
+  const field = (label, control) => h('label', {}, h('span', { text: label }), control);
+  const dialog = openDialog('Edit task', [field('Title', title), h('div', { class: 'form-grid-2' }, field('Priority', priority), field('Due date', due)), field('Description', desc)], [{
+    label: 'Save', primary: true, run: async () => {
+      const values = { title: title.value.trim(), description: desc.value.trim(), priority: priority.value, dueDate: due.value };
+      if (!values.title) { toast('Task title is required.', 'error'); return; }
+      try {
+        if (isLive(task)) {
+          const res = await omni().invoke('clickup-update-task', { taskId: task.id, ...values });
+          Object.assign(task, res.task);
+        } else {
+          Object.assign(task, { title: values.title, description: values.description, priority: values.priority, dueAt: values.dueDate ? new Date(`${values.dueDate}T12:00:00`).toISOString() : '' });
+        }
+        omni().saveWorkspace();
+        omni().renderAll();
+        dialog.close();
+        openTaskDetail(task.id);
+        toast(isLive(task) ? 'Task updated in ClickUp' : 'Task updated', 'success');
+      } catch (error) { toast(`ClickUp: ${omni().readableError(error)}`, 'error'); }
+    }
+  }]);
+}
+
+async function deleteTask() {
+  const task = findTask(detailId);
+  if (!task) return;
+  const ok = await confirmDialog({
+    title: 'Delete this task?',
+    message: isLive(task) ? `"${task.title}" is deleted in ClickUp for everyone, with its subtasks and comments.` : `"${task.title}" is removed from OmniDesk.`,
+    confirmText: 'Delete task'
+  });
+  if (!ok) return;
+  try {
+    if (isLive(task)) await omni().invoke('clickup-delete-task', { taskId: task.id });
+    ws().clickupTasks = ws().clickupTasks.filter(t => t.id !== task.id);
+    document.getElementById('task-detail-modal').hidden = true;
+    detailId = null;
+    omni().saveWorkspace();
+    omni().renderAll();
+    toast('Task deleted', 'success');
+  } catch (error) { toast(`ClickUp: ${omni().readableError(error)}`, 'error'); }
 }
 
 async function addComment(e) {
@@ -215,6 +397,15 @@ function bind() {
     renderBoard();
   });
   document.getElementById('td-comment-form')?.addEventListener('submit', addComment);
+  document.getElementById('td-subtask-form')?.addEventListener('submit', addSubtask);
+  document.getElementById('td-edit')?.addEventListener('click', editTask);
+  document.getElementById('td-delete')?.addEventListener('click', deleteTask);
+  document.getElementById('td-member-form')?.addEventListener('submit', e => {
+    e.preventDefault();
+    const task = findTask(detailId);
+    const value = document.getElementById('td-member-select').value;
+    if (task && value) changeMembers(task, { add: [Number(value)] }, e.submitter);
+  });
   document.getElementById('td-open-clickup')?.addEventListener('click', () => {
     const task = findTask(detailId);
     if (task?.rawId) openExternal(`https://app.clickup.com/t/${encodeURIComponent(task.rawId)}`);

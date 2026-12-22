@@ -141,8 +141,12 @@ function recordHire(report) {
   const inClickUp = report.clickupAssigned || Boolean(task && !live(task.id));
   const inSlack = report.slackAdded || Boolean(channelIsLocal);
 
+  const id = `hire-${Date.now()}`;
+  if (report.slackWaiting) {
+    w.slackWaiting = [...(w.slackWaiting || []), { ...report.slackWaiting, hireId: id, since: now }];
+  }
   w.hiredWorkers.unshift({
-    id: `hire-${Date.now()}`, name, role, email, hiredAt: now,
+    id, name, role, email, hiredAt: now,
     clickupProject: projectLabel,
     slackChannel: inSlack ? channel.name : null,
     checklist: [

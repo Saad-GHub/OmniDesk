@@ -129,11 +129,21 @@ handle('refresh-account-profiles', async () => {
 });
 
 // Best-effort revoke at the provider so a disconnected token stops working there too.
-// LinkedIn and ClickUp offer no public revoke endpoint: users remove the app in
-// their provider security settings.
+// ClickUp has no revoke endpoint, so the person removes OmniDesk on ClickUp's own page
+// (MANUAL_REMOVE); LinkedIn's revoke is tried, with its own page as the fallback.
+const MANUAL_REMOVE = {
+  clickup: 'https://app.clickup.com/settings/apps',
+  linkedin: 'https://www.linkedin.com/psettings/permitted-services'
+};
+
 async function revokeProviderToken(provider, tokenSet) {
   const token = tokenSet?.refresh_token || tokenSet?.access_token;
-  if (!token) return 'no token';
+  if (!token) return { note: 'no token', revoked: false };
+  const result = await revokeAt(provider, tokenSet, token);
+  return { note: result, revoked: /^revoked/.test(result) };
+}
+
+async function revokeAt(provider, tokenSet, token) {
   const signal = AbortSignal.timeout(8000);
   try {
     if (provider === 'gmail') {
@@ -148,6 +158,14 @@ async function revokeProviderToken(provider, tokenSet) {
       await apiJson('https://slack.com/api/auth.revoke', tokenSet.access_token, { method: 'POST', signal });
       return 'revoked at Slack';
     }
+    if (provider === 'linkedin') {
+      const response = await fetch('https://www.linkedin.com/oauth/v2/revoke', {
+        method: 'POST', signal,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ client_id: getCredential('linkedin', 'clientId'), client_secret: getCredential('linkedin', 'clientSecret'), token: tokenSet.access_token })
+      });
+      return response.ok ? 'revoked at LinkedIn' : `LinkedIn revoke failed (${response.status})`;
+    }
     return 'remove access in the provider settings';
   } catch (error) {
     return `revoke failed: ${error.message}`;
@@ -158,12 +176,12 @@ handle('disconnect-account', async provider => {
   const user = requireUser();
   if (!Object.hasOwn(providers, provider)) throw new Error('Unknown account provider.');
   const saved = userAccounts()[provider];
-  const revokeNote = saved ? await revokeProviderToken(provider, saved.tokenSet) : 'not connected';
+  const revoke = saved ? await revokeProviderToken(provider, saved.tokenSet) : { note: 'not connected', revoked: true };
   const accounts = readAccounts();
   if (accounts[String(user.id)]) delete accounts[String(user.id)][provider];
   writeAccounts(accounts);
-  await recordActivity('oauth', `Disconnected ${provider}`, `Removed local token · ${revokeNote}`);
-  return publicAccounts(userAccounts());
+  await recordActivity('oauth', `Disconnected ${provider}`, `Removed local token · ${revoke.note}`);
+  return { accounts: publicAccounts(userAccounts()), revoked: revoke.revoked, removeAt: revoke.revoked ? '' : (MANUAL_REMOVE[provider] || '') };
 });
 
 /** Remembers when a provider was last synced. */

@@ -5,6 +5,14 @@ const { recordActivity } = require('./db');
 const { handle, requireAdmin } = require('./ipc');
 const { userAccounts, accessToken } = require('./accounts');
 const { findSlackUser } = require('./slack');
+const { buildMessage, toGmailRaw } = require('../mime');
+
+// Slack lets only Enterprise Grid invite people by API. Other plans use a shareable invite link,
+// which a Slack admin makes (Slack: Invite people → Copy invite link) and puts in .env.
+const slackInviteLink = () => {
+  const link = String(process.env.SLACK_INVITE_LINK || '').trim();
+  try { return /(^|\.)slack\.com$/i.test(new URL(link).hostname) ? link : ''; } catch { return ''; }
+};
 
 const CLICKUP = 'https://api.clickup.com/api/v2';
 const SLACK = 'https://slack.com/api';
@@ -66,7 +74,7 @@ async function planClickUp(request, connected) {
   return plan;
 }
 
-async function planSlack(request, connected) {
+async function planSlack(request, connected, gmailConnected) {
   const plan = { active: false, steps: [] };
   const say = (kind, text) => plan.steps.push({ app: 'slack', kind, text });
   if (!request.channelId) { say('skip', 'Slack is not part of this hire.'); return plan; }
@@ -80,7 +88,17 @@ async function planSlack(request, connected) {
   plan.channelName = `#${channel.name}`;
   plan.user = await findSlackUser(token, request);
   if (plan.user) say('do', `Add ${plan.user.name} to ${plan.channelName}${plan.user.matchedBy === 'name' ? ' (matched by name, please check it is the right person)' : ''}.`);
-  else say('warn', `${request.email || request.name} is not in your Slack workspace yet. Invite them from Slack first; OmniDesk cannot add them to ${plan.channelName}.`);
+  else {
+    // Not in Slack yet: OmniDesk can email the invite link, and adds them to the channel on a later sync.
+    plan.waiting = { channelId: request.channelId, channelName: plan.channelName };
+    if (request.email && gmailConnected && slackInviteLink()) {
+      plan.emailInvite = true;
+      say('do', `Email ${request.email} your Slack invite link from Gmail. When they join Slack, OmniDesk adds them to ${plan.channelName} by itself.`);
+    } else {
+      const why = !request.email ? 'there is no email for them' : !gmailConnected ? 'Gmail is not connected' : 'SLACK_INVITE_LINK is not set in .env';
+      say('warn', `${request.email || request.name} is not in your Slack workspace yet, and OmniDesk cannot email the invite because ${why}. Invite them in Slack; once they join, OmniDesk adds them to ${plan.channelName} by itself.`);
+    }
+  }
   if (request.announce) say('do', `Post a message about the hire in ${plan.channelName}.`);
   return plan;
 }
@@ -95,7 +113,7 @@ async function buildPlan(payload) {
   };
   const [clickup, slack] = await Promise.all([
     attempt('clickup', () => planClickUp(request, Boolean(accounts.clickup))),
-    attempt('slack', () => planSlack(request, Boolean(accounts.slack)))
+    attempt('slack', () => planSlack(request, Boolean(accounts.slack), Boolean(accounts.gmail)))
   ]);
   return { request, clickup, slack };
 }
@@ -160,6 +178,22 @@ async function runSlack(request, plan, step) {
       }
     });
   }
+  if (plan.emailInvite) {
+    await step('gmail', `Emailed the Slack invite link to ${request.email}`, async () => {
+      const gmailToken = await accessToken('gmail');
+      const body = [
+        `Hello ${request.name},`,
+        '',
+        `Welcome to the team! We use Slack to work together. Please join our Slack workspace with this link:`,
+        slackInviteLink(),
+        '',
+        `Once you have joined, you will be added to ${plan.channelName} for your work as ${request.role || 'part of the team'}.`
+      ].join('\n');
+      await apiJson('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', gmailToken, jsonBody('POST', {
+        raw: toGmailRaw(buildMessage({ to: request.email, subject: 'Join our team on Slack', body }))
+      }));
+    });
+  }
   if (request.announce) {
     await step('slack', `Posted the news in ${plan.channelName}`, () => apiJson(`${SLACK}/chat.postMessage`, token, jsonBody('POST', {
       channel: plan.rawId,
@@ -199,6 +233,8 @@ handle('execute-hiring-pipeline', async payload => {
     notDone: [...(clickup.steps || []), ...(slack.steps || [])].filter(s => s.kind === 'warn').map(s => s.text),
     clickupAssigned: clickupResult.assigned,
     clickupTaskId: clickupResult.taskId ? `cu-${clickupResult.taskId}` : null,
-    slackAdded: slackResult.added
+    slackAdded: slackResult.added,
+    // Not in Slack yet: the page keeps this and adds them to the channel once they have joined.
+    slackWaiting: !slackResult.added && slack.waiting ? { ...slack.waiting, email: request.email, name: request.name } : null
   };
 });

@@ -1,6 +1,6 @@
 omniDefine('candidate', function (module, require) {
 // Candidate window: details, rating, notes, resume and interviews.
-const { h, icon, toast, openExternal, gmailUrl, empty, openDialog, timeAgo } = require('./shared');
+const { h, icon, toast, openExternal, gmailUrl, empty, openDialog, timeAgo, confirmDialog } = require('./shared');
 
 const STAGES = [
   { id: 'new', label: 'New', icon: 'inbox' },
@@ -135,7 +135,59 @@ function upcomingInterviews() {
     .sort((a, b) => new Date(a.interview.startsAt) - new Date(b.interview.startsAt));
 }
 
-/** Opens Google Calendar with the event filled in; the user saves it there. */
+const googleConnected = () => Boolean(omni().accounts.gmail?.connected);
+const calendarHelp = 'Google Calendar needs the "calendar.events" permission. Add it to your Google app, then disconnect and connect Gmail again in Settings.';
+
+/**
+ * Puts the interview in the connected Google Calendar. The candidate (when their email is known) is a
+ * guest, so Google emails them the invite. Returns false when it could not; the caller falls back.
+ */
+async function createCalendarEvent(candidate, interview, { invite = true, meet = false } = {}) {
+  const res = await omni().invoke('calendar-create-event', {
+    title: `${interview.kind} interview: ${candidate.name}${candidate.jobTitle ? ` (${candidate.jobTitle})` : ''}`,
+    start: interview.startsAt,
+    durationMin: interview.duration,
+    description: [candidate.jobTitle && `Role: ${candidate.jobTitle}`, interview.interviewer && `Interviewer: ${interview.interviewer}`, 'Scheduled from OmniDesk.'].filter(Boolean).join('\n'),
+    location: interview.location,
+    attendees: invite && candidate.email ? [candidate.email] : [],
+    meet
+  });
+  if (res.missingScope) { toast(calendarHelp, 'error'); return false; }
+  Object.assign(interview, { calendarEventId: res.eventId, calendarLink: res.link, invited: res.invited });
+  if (res.meetLink && !interview.location) interview.location = res.meetLink;
+  toast(res.invited.length ? `Added to Google Calendar. ${res.invited.join(', ')} got the invite.` : 'Added to your Google Calendar', 'success');
+  return true;
+}
+
+/** The interview's calendar event: opens it, or creates it in Google Calendar. */
+async function calendarButton(candidate, interview) {
+  if (interview.calendarLink) { openExternal(interview.calendarLink); return; }
+  if (googleConnected()) {
+    try {
+      if (await createCalendarEvent(candidate, interview)) { touch(candidate); renderInterviews(candidate); return; }
+    } catch (error) { omni().reportError(error, 'Google Calendar'); return; }
+  }
+  addToCalendar(candidate, interview);
+}
+
+async function cancelInterview(candidate, interview) {
+  if (interview.calendarEventId) {
+    const tell = await confirmDialog({
+      title: 'Cancel the interview?',
+      message: `The Google Calendar event is deleted too${interview.invited?.length ? `, and Google tells ${interview.invited.join(', ')} it is cancelled` : ''}.`,
+      confirmText: 'Cancel interview'
+    });
+    if (!tell) return;
+    try {
+      const res = await omni().invoke('calendar-cancel-event', { eventId: interview.calendarEventId });
+      if (res.missingScope) toast(calendarHelp, 'error');
+      else { delete interview.calendarLink; toast('Calendar event cancelled', 'success'); }
+    } catch (error) { omni().reportError(error, 'Google Calendar'); }
+  }
+  setInterviewStatus(candidate, interview, 'cancelled');
+}
+
+/** Without Google Calendar access: opens Google Calendar with the event filled in; the user saves it there. */
 function addToCalendar(candidate, interview) {
   const stamp = date => new Date(date).toISOString().replace(/[-:]|\.\d{3}/g, '');
   const params = new URLSearchParams({
@@ -160,9 +212,9 @@ function interviewRow(candidate, interview) {
   return h('div', { class: `sub-row${interview.status === 'cancelled' ? ' is-off' : ''}` },
     h('div', { class: 'sub-row-info' },
       h('strong', { text: `${fmtTime(interview.startsAt)} · ${interview.kind}` }),
-      h('small', { text: [`${interview.duration} min`, interview.interviewer, interview.location].filter(Boolean).join(' · ') })),
+      h('small', { text: [`${interview.duration} min`, interview.interviewer, interview.location, interview.calendarEventId ? (interview.invited?.length ? 'In Google Calendar, invite sent' : 'In Google Calendar') : ''].filter(Boolean).join(' · ') })),
     h('div', { class: 'sub-row-actions' }, scheduled
-      ? [button('Calendar', () => addToCalendar(candidate, interview)), button('Done', () => setInterviewStatus(candidate, interview, 'done')), button('Cancel', () => setInterviewStatus(candidate, interview, 'cancelled'))]
+      ? [button(interview.calendarLink ? 'Open event' : 'Calendar', () => calendarButton(candidate, interview)), button('Done', () => setInterviewStatus(candidate, interview, 'done')), button('Cancel', () => cancelInterview(candidate, interview))]
       : [omni().makePill(interview.status === 'done' ? 'Done' : 'Cancelled', interview.status === 'done' ? 'pill-hired' : 'pill-pending')]));
 }
 
@@ -182,12 +234,22 @@ function scheduleInterview(candidate) {
   const location = h('input', { type: 'text', maxlength: '400', placeholder: 'Meeting link or room' });
   duration.value = '45';
   const field = (label, control) => h('label', {}, h('span', { text: label }), control);
+  const check = (text, checked) => {
+    const box = h('input', { type: 'checkbox' });
+    box.checked = checked;
+    return [box, h('label', { class: 'checkbox-row' }, box, h('span', { text }))];
+  };
+  const [toCalendar, calendarRow] = check(candidate.email ? `Add to Google Calendar and email the invite to ${candidate.email}` : 'Add to my Google Calendar (no candidate email saved, so no invite)', googleConnected());
+  const [withMeet, meetRow] = check('Create a Google Meet link', false);
+  if (!googleConnected()) { toCalendar.disabled = withMeet.disabled = true; calendarRow.title = meetRow.title = 'Connect Gmail in Settings to use Google Calendar.'; }
   const dialog = openDialog(`Interview with ${candidate.name}`, [
     h('div', { class: 'form-grid-2' }, field('Date and time', when), field('Length', duration)),
     h('div', { class: 'form-grid-2' }, field('Type', kind), field('Interviewer', interviewer)),
-    field('Link or place', location)
+    field('Link or place', location),
+    calendarRow,
+    meetRow
   ], [{
-    label: 'Schedule', primary: true, run: () => {
+    label: 'Schedule', primary: true, run: async () => {
       const startsAt = new Date(when.value);
       if (Number.isNaN(startsAt.getTime())) { toast('Choose a date and time.', 'error'); return; }
       const interview = { id: `int-${Date.now().toString(36)}`, startsAt: startsAt.toISOString(), duration: Number(duration.value), kind: kind.value, interviewer: interviewer.value.trim(), location: location.value.trim(), status: 'scheduled' };
@@ -197,6 +259,9 @@ function scheduleInterview(candidate) {
         if (editingId === candidate.id) el('cand-stage').value = 'interview';
       }
       omni().addNotification('linkedin', `Interview scheduled: ${candidate.name}`, fmtTime(interview.startsAt));
+      if (toCalendar.checked) {
+        try { await createCalendarEvent(candidate, interview, { meet: withMeet.checked }); } catch (error) { omni().reportError(error, 'Google Calendar'); }
+      }
       touch(candidate);
       renderInterviews(candidate);
       dialog.close();

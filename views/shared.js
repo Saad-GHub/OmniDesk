@@ -118,10 +118,10 @@ function skeleton(rows = 4, label = 'Loading…') {
 function openDialog(title, content, buttons = [], { wide = false } = {}) {
   const dialog = { close: () => backdrop.remove() };
   const card = h('div', { class: `modal-card${wide ? ' modal-wide' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-    h('div', { class: 'modal-header' }, h('h3', { text: title }), h('button', { type: 'button', class: 'modal-close', 'aria-label': 'Close', on: { click: dialog.close } }, icon('x'))),
+    h('div', { class: 'modal-header' }, h('h3', { text: title }), h('button', { type: 'button', class: 'modal-close', 'aria-label': 'Close', on: { click: () => dialog.close() } }, icon('x'))),
     h('form', { class: 'modal-form', on: { submit: event => { event.preventDefault(); primary?.click(); } } }, content,
       h('div', { class: 'modal-footer' },
-        h('button', { type: 'button', class: 'btn-secondary', text: buttons.length ? 'Cancel' : 'Close', on: { click: dialog.close } }),
+        h('button', { type: 'button', class: 'btn-secondary', text: buttons.length ? 'Cancel' : 'Close', on: { click: () => dialog.close() } }),
         buttons.map(button => h('button', {
           type: 'button', class: button.primary ? 'btn-primary' : 'btn-secondary', text: button.label, on: {
             click: async event => {
@@ -165,5 +165,17 @@ function setActivePill(group, button) {
   group.querySelectorAll('.filter-pill').forEach(b => b.classList.toggle('active', b === button));
 }
 
-module.exports = { friendlyError, h, icon, brand, avatar, initials, timeAgo, toast, openExternal, gmailUrl, empty, skeleton, dropZone, draggable, setActivePill, openDialog };
+/** Asks a yes/no question in OmniDesk's own dialog. Resolves true when the person confirms. */
+function confirmDialog({ title, message, confirmText = 'Confirm' }) {
+  return new Promise(resolve => {
+    let answered = false;
+    const dialog = openDialog(title, h('p', { class: 'modal-sub', text: message }), [{
+      label: confirmText, primary: true, run: () => { answered = true; dialog.close(); resolve(true); }
+    }]);
+    const close = dialog.close;
+    dialog.close = () => { close(); if (!answered) resolve(false); };
+  });
+}
+
+module.exports = { confirmDialog, friendlyError, h, icon, brand, avatar, initials, timeAgo, toast, openExternal, gmailUrl, empty, skeleton, dropZone, draggable, setActivePill, openDialog };
 });

@@ -66,3 +66,28 @@ BEGIN
     );
 END
 GO
+
+-- Requests to be added to a private Slack channel or a ClickUp task; someone with access approves them.
+IF OBJECT_ID('dbo.AccessRequests', 'U') IS NULL
+BEGIN
+    CREATE TABLE AccessRequests (
+        RequestID INT IDENTITY(1,1) PRIMARY KEY,
+        Provider VARCHAR(10) NOT NULL,
+        TeamID VARCHAR(40) NOT NULL,
+        TargetID VARCHAR(64) NOT NULL,
+        TargetName NVARCHAR(200) NULL,
+        RequesterID INT NOT NULL,
+        RequesterName VARCHAR(50) NOT NULL,
+        RequesterExternalID VARCHAR(64) NOT NULL,
+        RequesterLabel NVARCHAR(150) NULL,
+        RequesterEmail NVARCHAR(254) NULL,
+        Note NVARCHAR(300) NULL,
+        Status VARCHAR(10) NOT NULL CONSTRAINT DF_AccessRequests_Status DEFAULT 'pending',
+        DecidedBy VARCHAR(50) NULL,
+        CreatedAt DATETIME NOT NULL CONSTRAINT DF_AccessRequests_CreatedAt DEFAULT GETDATE(),
+        DecidedAt DATETIME NULL,
+        CONSTRAINT FK_AccessRequests_Users FOREIGN KEY (RequesterID) REFERENCES Users (UserID)
+    );
+    CREATE INDEX IX_AccessRequests_Open ON AccessRequests (Provider, Status, CreatedAt DESC);
+END
+GO

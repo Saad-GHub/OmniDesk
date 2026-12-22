@@ -1,8 +1,11 @@
-// Slack: workspace sync, channel chat and creating channels.
+// Slack: workspace sync, channel chat with threads, reactions and files, direct messages,
+// creating, joining and leaving channels.
 const { apiJson, jsonBody, collectPages, mapLimit, isMissingScope } = require('./api');
 const { recordActivity } = require('./db');
 const { handle, requireUser } = require('./ipc');
 const { accessToken, requireSaved, markSynced } = require('./accounts');
+const { parseChannelRef } = require('./slack-link');
+const { createRequest, listRequests, openRequest, finishRequest } = require('./access-requests');
 
 const API = 'https://slack.com/api';
 const MAX_MEMBERS = 2000;
@@ -16,6 +19,20 @@ function slackPages(url, key, token, maxItems) {
     return { items: page[key] || [], next: page.response_metadata?.next_cursor || undefined };
   }, maxItems);
 }
+
+/** A Slack channel as OmniDesk keeps it. */
+const channelRow = (ch, workspace) => ({
+  id: `sl-${ch.id}`,
+  name: `#${ch.name}`,
+  workspace,
+  linkedProject: ch.topic?.value || ch.purpose?.value || '',
+  isPrivate: Boolean(ch.is_private),
+  isMember: ch.is_member !== false,
+  members: [],
+  memberCount: ch.num_members ?? 0,
+  messages: [],
+  source: 'slack-live'
+});
 
 const displayName = user => user.real_name || user.profile?.display_name || user.name;
 const listUsers = async token => {
@@ -66,17 +83,7 @@ handle('sync-slack', async () => {
           names = (page.members || []).map(userId => nameById.get(userId)).filter(Boolean);
         } catch (error) { memberError = error; }
       }
-      return {
-        id: `sl-${ch.id}`,
-        name: `#${ch.name}`,
-        workspace: workspaceName,
-        linkedProject: ch.topic?.value || ch.purpose?.value || '',
-        isPrivate: Boolean(ch.is_private),
-        members: names || [],
-        memberCount: ch.num_members ?? names?.length ?? 0,
-        messages: [],
-        source: 'slack-live'
-      };
+      return { ...channelRow(ch, workspaceName), members: names || [], memberCount: ch.num_members ?? names?.length ?? 0 };
     });
     if (memberError) warnings.push(`Channel members: ${memberError.message}`);
   } catch (error) {
@@ -107,35 +114,119 @@ async function slackUserName(token, userId) {
   return name;
 }
 
+// Signed-in Slack user, to tell which reactions are your own; cached per token.
+let me = { token: null, id: null };
+async function myUserId(token) {
+  if (me.token !== token) me = { token, id: (await apiJson(`${API}/auth.test`, token)).user_id };
+  return me.id;
+}
+
+const SHOWN = x => !x.subtype || ['bot_message', 'thread_broadcast', 'file_share'].includes(x.subtype);
+async function toMessages(token, list, myId) {
+  const messages = [];
+  for (const m of (list || []).filter(SHOWN)) {
+    messages.push({
+      ts: m.ts,
+      threadTs: m.thread_ts || '',
+      replyCount: m.reply_count || 0,
+      author: m.user ? await slackUserName(token, m.user) : (m.username || m.bot_profile?.name || 'Bot'),
+      text: m.text || '',
+      time: new Date(Number(m.ts) * 1000).toISOString(),
+      reactions: (m.reactions || []).map(r => ({ name: r.name, count: r.count || (r.users || []).length, mine: (r.users || []).includes(myId) })),
+      files: (m.files || []).filter(f => f.permalink).slice(0, 10).map(f => ({ name: f.name || f.title || 'File', type: f.pretty_type || f.filetype || '', url: f.permalink }))
+    });
+  }
+  return messages;
+}
+
+const rawChannel = channelId => {
+  const id = String(channelId || '').replace(/^sl-/, '');
+  if (!/^[CGD][A-Z0-9]{6,}$/.test(id)) throw new Error('This is not a Slack conversation.');
+  return id;
+};
+const validTs = ts => /^\d{6,12}\.\d{1,8}$/.test(String(ts || ''));
+
+handle('slack-thread', async ({ channelId, ts }) => {
+  if (!validTs(ts)) throw new Error('This message is not valid.');
+  const token = await accessToken('slack');
+  try {
+    const res = await apiJson(`${API}/conversations.replies?channel=${encodeURIComponent(rawChannel(channelId))}&ts=${encodeURIComponent(ts)}&limit=100`, token);
+    return { messages: await toMessages(token, res.messages, await myUserId(token)) };
+  } catch (error) {
+    if (isMissingScope(error)) return { messages: [], missingScope: error.needed || 'channels:history' };
+    throw error;
+  }
+});
+
+const EMOJI = new Set(['+1', 'white_check_mark', 'eyes', 'tada', 'heart', 'raised_hands', 'joy', 'pray']);
+handle('slack-react', async ({ channelId, ts, name, remove }) => {
+  if (!validTs(ts) || !(EMOJI.has(name) || /^[a-z0-9_+-]{1,40}$/.test(String(name || '')))) throw new Error('This reaction is not valid.');
+  const token = await accessToken('slack');
+  try {
+    await apiJson(`${API}/reactions.${remove ? 'remove' : 'add'}`, token, jsonBody('POST', { channel: rawChannel(channelId), timestamp: ts, name }));
+  } catch (error) {
+    if (isMissingScope(error)) return { missingScope: error.needed || 'reactions:write' };
+    if (!['already_reacted', 'no_reaction'].includes(error.message)) throw error;
+  }
+  return { done: true };
+});
+
+handle('slack-leave-channel', async ({ channelId }) => {
+  requireUser();
+  const id = rawChannel(channelId);
+  const token = await accessToken('slack');
+  try {
+    await apiJson(`${API}/conversations.leave`, token, jsonBody('POST', { channel: id }));
+  } catch (error) {
+    if (isMissingScope(error)) return { missingScope: error.needed || 'channels:write' };
+    if (error.message === 'cant_leave_general') throw new Error('Nobody can leave the workspace\'s general channel.', { cause: error });
+    if (error.message !== 'not_in_channel') throw error;
+  }
+  await recordActivity('slack', 'Left Slack channel', id);
+  return { left: true };
+});
+
+// A direct message, for example a welcome note to a new hire. Needs im:write and chat:write.
+handle('slack-direct-message', async ({ userId, text }) => {
+  requireUser();
+  const message = String(text || '').trim().slice(0, 3000);
+  if (!message) throw new Error('Message is empty.');
+  if (!/^[UW][A-Z0-9]{6,}$/.test(String(userId || ''))) throw new Error('This is not a Slack member.');
+  const token = await accessToken('slack');
+  try {
+    const { channel } = await apiJson(`${API}/conversations.open`, token, jsonBody('POST', { users: userId }));
+    await apiJson(`${API}/chat.postMessage`, token, jsonBody('POST', { channel: channel.id, text: message }));
+  } catch (error) {
+    if (isMissingScope(error)) return { missingScope: error.needed || 'im:write' };
+    throw error;
+  }
+  await recordActivity('slack', 'Sent Slack direct message', message.slice(0, 120));
+  return { sent: true };
+});
+
 handle('slack-channel-history', async ({ channelId, limit = 25 }) => {
   if (!String(channelId || '').startsWith('sl-')) return { messages: [], live: false };
   const token = await accessToken('slack');
   try {
     const res = await apiJson(`${API}/conversations.history?channel=${encodeURIComponent(String(channelId).slice(3))}&limit=${Math.min(Number(limit) || 25, 100)}`, token);
-    const messages = [];
-    for (const m of (res.messages || []).filter(x => !x.subtype || x.subtype === 'bot_message' || x.subtype === 'thread_broadcast')) {
-      messages.push({
-        ts: m.ts,
-        author: m.user ? await slackUserName(token, m.user) : (m.username || m.bot_profile?.name || 'Bot'),
-        text: m.text || '',
-        time: new Date(Number(m.ts) * 1000).toISOString()
-      });
-    }
+    const auth = await myUserId(token);
+    const messages = await toMessages(token, res.messages, auth);
     return { messages: messages.reverse(), live: true };
   } catch (error) {
     if (isMissingScope(error)) return { messages: [], live: true, missingScope: error.needed || 'channels:history' };
+    if (error.message === 'not_in_channel') return { messages: [], live: true, notMember: true };
     throw error;
   }
 });
 
-handle('slack-post-message', async ({ channelId, text }) => {
+handle('slack-post-message', async ({ channelId, text, threadTs }) => {
   const message = String(text || '').trim().slice(0, 3000);
   if (!message) throw new Error('Message is empty.');
   if (!String(channelId || '').startsWith('sl-')) return { posted: false, live: false };
   const token = await accessToken('slack');
   try {
-    await apiJson(`${API}/chat.postMessage`, token, jsonBody('POST', { channel: String(channelId).slice(3), text: message }));
-    await recordActivity('slack', 'Posted Slack message', message.slice(0, 120));
+    await apiJson(`${API}/chat.postMessage`, token, jsonBody('POST', { channel: String(channelId).slice(3), text: message, ...(validTs(threadTs) ? { thread_ts: threadTs } : {}) }));
+    await recordActivity('slack', threadTs ? 'Replied in a Slack thread' : 'Posted Slack message', message.slice(0, 120));
     return { posted: true, live: true };
   } catch (error) {
     if (isMissingScope(error)) return { posted: false, live: true, missingScope: error.needed || 'chat:write' };
@@ -158,6 +249,115 @@ handle('slack-create-channel', async ({ name, isPrivate }) => {
     if (error.message === 'name_taken') throw new Error(`Slack already has a channel called #${clean}.`, { cause: error });
     throw error;
   }
+});
+
+// Joining works for public channels of the connected workspace. For a private channel OmniDesk offers a
+// join request instead (see access-requests.js), and a channel of another company comes through a
+// Slack Connect invite, which is accepted in Slack itself.
+handle('slack-join-channel', async ({ channel: input, channelId }) => {
+  requireUser();
+  // channelId: a channel OmniDesk already listed. input: what the person typed or pasted.
+  const known = String(channelId || '').replace(/^sl-/, '');
+  const ref = known ? { id: known } : parseChannelRef(input);
+  if (!ref) throw new Error('Paste a Slack channel link, or type the channel name, such as #general.');
+  const token = await accessToken('slack');
+  const auth = await apiJson(`${API}/auth.test`, token);
+  const workspace = auth.team || 'your Slack workspace';
+  if (ref.team && ref.team !== auth.team_id) {
+    throw new Error(`That link is from another Slack workspace. OmniDesk is connected to ${workspace}. A channel from another company is shared with a Slack Connect invite: accept it in Slack, then click Sync Slack here.`);
+  }
+
+  let id = ref.id;
+  if (!id) {
+    let items;
+    try {
+      ({ items } = await listChannels(token));
+    } catch (error) {
+      if (isMissingScope(error)) return { missingScope: 'channels:read' };
+      throw error;
+    }
+    const found = items.find(c => c.name === ref.name);
+    if (!found) throw new Error(`${workspace} has no public channel called #${ref.name}. For a private channel, ask one of its members to add you.`);
+    if (found.is_private) return { canRequest: { channelId: found.id, reason: `#${found.name} is private.` } };
+    id = found.id;
+  }
+
+  let joined;
+  try {
+    joined = await apiJson(`${API}/conversations.join`, token, jsonBody('POST', { channel: id }));
+  } catch (error) {
+    if (isMissingScope(error)) return { missingScope: error.needed || 'channels:write' };
+    // A private channel looks the same as a missing one from outside, so both can be asked for.
+    if (error.message === 'method_not_supported_for_channel_type') return { canRequest: { channelId: id, reason: 'This channel is private.' } };
+    if (error.message === 'channel_not_found') return { canRequest: { channelId: id, reason: `OmniDesk cannot see this channel in ${workspace}. It may be private.` } };
+    const why = {
+      is_archived: 'This channel is archived, so nobody can join it.',
+      restricted_action: 'Your Slack workspace does not allow you to join this channel.'
+    }[error.message];
+    if (why) throw new Error(why, { cause: error });
+    throw error;
+  }
+  const ch = joined.channel || { id, name: ref.name || id };
+  const already = joined.warning === 'already_in_channel' || joined.already_in_channel === true;
+  if (!already) await recordActivity('slack', 'Joined Slack channel', `#${ch.name}`);
+  return { channel: { ...channelRow({ ...ch, is_member: true }, workspace), memberCount: ch.num_members ?? 1 }, already };
+});
+
+// ---------------------------------------------------------------- join requests
+handle('slack-request-join', async ({ channelId, note }) => {
+  const id = String(channelId || '').replace(/^sl-/, '');
+  if (!/^[CG][A-Z0-9]{6,}$/.test(id)) throw new Error('This is not a Slack channel ID.');
+  const token = await accessToken('slack');
+  const auth = await apiJson(`${API}/auth.test`, token);
+  return createRequest('slack', { teamId: auth.team_id, targetId: id, externalId: auth.user_id, label: auth.user, note });
+});
+
+handle('slack-requests', async () => {
+  const token = await accessToken('slack');
+  const auth = await apiJson(`${API}/auth.test`, token);
+  return listRequests('slack', [auth.team_id]);
+});
+
+handle('slack-approve-request', async ({ requestId }) => {
+  const { request, externalId } = await openRequest(requestId, 'slack');
+  const token = await accessToken('slack');
+  let channel = { id: request.TargetID, name: request.TargetName || request.TargetID };
+  try {
+    const res = await apiJson(`${API}/conversations.invite`, token, jsonBody('POST', { channel: request.TargetID, users: externalId }));
+    channel = res.channel || channel;
+  } catch (error) {
+    if (isMissingScope(error)) return { missingScope: error.needed || 'groups:write' };
+    const why = {
+      not_in_channel: 'Only someone who is in this channel can add people. You are not in it.',
+      channel_not_found: 'You are not in this channel either, so OmniDesk cannot add anyone to it.',
+      user_not_found: `${request.RequesterLabel || request.RequesterName} is not in this Slack workspace.`,
+      cant_invite: 'Slack does not allow adding this person to the channel.',
+      is_archived: 'This channel is archived.'
+    }[error.message];
+    if (error.message !== 'already_in_channel') throw why ? new Error(why, { cause: error }) : error;
+  }
+  const name = channel.name ? `#${channel.name}` : request.TargetID;
+  const recorded = await finishRequest(request.RequestID, 'approved', `${request.RequesterName} → ${name} (Slack)`);
+  if (!recorded) throw new Error('Someone else answered this request first.');
+  return { approved: true, channel: name };
+});
+
+// A new hire who was not in Slack when they were hired: once they have joined the workspace, they are
+// added to their channel. Called on each Slack sync until it works (the page gives up after 30 days).
+handle('slack-add-waiting-hire', async ({ channelId, email, name }) => {
+  requireUser();
+  const channel = rawChannel(channelId);
+  const token = await accessToken('slack');
+  const user = await findSlackUser(token, { email: String(email || '').trim(), name: String(name || '').trim() });
+  if (!user) return { added: false };
+  try {
+    await apiJson(`${API}/conversations.invite`, token, jsonBody('POST', { channel, users: user.id }));
+  } catch (error) {
+    if (isMissingScope(error)) return { added: false, missingScope: error.needed || 'channels:write' };
+    if (error.message !== 'already_in_channel') throw error;
+  }
+  await recordActivity('slack', 'Added new hire to channel', `${user.name} → ${channel}`);
+  return { added: true, name: user.name };
 });
 
 /** Finds a workspace member by email, or by exact full name when there is no email. */

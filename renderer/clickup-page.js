@@ -1,8 +1,9 @@
 omniDefine('clickup-page', function (module, require) {
-// ClickUp page: task list, workspace sync and creating tasks.
+// ClickUp page: task list, workspace sync, creating and joining tasks.
 const app = require('./app');
 const sync = require('./sync');
 const { h, icon, empty, toast, setActivePill } = require('./shared');
+const joinRequests = require('./join-requests');
 
 let activeClickupFilter = 'all';
 const PAGE_SIZE = 20;
@@ -138,6 +139,9 @@ sync.register('clickup', async ({ manual }) => {
   const w = app.workspace;
   const tasks = result.tasks || [];
   w.clickupProjects = result.projects || [];
+  w.clickupMembers = result.members || [];
+  w.clickupSpaces = result.spaces || [];
+  w.clickupTeams = result.teams || [];
   w.clickupTasks = [...tasks, ...w.clickupTasks.filter(t => t.source !== 'clickup-live')];
   document.getElementById('cu-sync-meta').textContent = `Synced ${new Date(result.syncedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · ${app.plural(w.clickupProjects.length, 'project')}`;
   if (manual) app.addNotification('clickup', 'ClickUp workspace synced', `${w.clickupProjects.length} projects & ${tasks.length} tasks fetched`);
@@ -158,9 +162,60 @@ document.getElementById('clickup-status-filters').addEventListener('click', even
 const form = document.getElementById('task-form');
 const target = document.getElementById('new-task-target');
 const localFields = document.getElementById('new-task-local');
+const membersWrap = document.getElementById('new-task-members-wrap');
+const membersBox = document.getElementById('new-task-members');
+const newListFields = document.getElementById('new-task-newlist');
+const newListName = document.getElementById('new-task-list-name');
+const newListSpace = document.getElementById('new-task-list-space');
+const newSpaceWrap = document.getElementById('new-task-space-wrap');
+const newSpaceName = document.getElementById('new-task-space-name');
+const NEW_LIST = 'new-list';
+const NEW_SPACE = 'new-space:'; // + the Workspace (team) ID
+const spacesFor = () => (app.accounts.clickup?.connected ? app.workspace.clickupSpaces || [] : []);
+const teamsFor = () => (app.accounts.clickup?.connected ? app.workspace.clickupTeams || [] : []);
+const newSpaceTeam = () => (newListSpace.value.startsWith(NEW_SPACE) ? newListSpace.value.slice(NEW_SPACE.length) : '');
+
+/** Spaces to choose from, then "+ New Space…" for each Workspace. */
+function fillSpaces(selected) {
+  const spaces = spacesFor();
+  const teams = teamsFor();
+  const many = teams.length > 1;
+  newListSpace.replaceChildren(
+    ...spaces.map(s => h('option', { value: s.id, text: many ? `${s.workspace} / ${s.name}` : s.name })),
+    ...teams.map(t => h('option', { value: `${NEW_SPACE}${t.id}`, text: many ? `+ New Space in ${t.name}…` : '+ New Space…' })));
+  if (selected) newListSpace.value = selected;
+}
+function syncSpaceFields() {
+  const making = target.value === NEW_LIST && Boolean(newSpaceTeam());
+  newSpaceWrap.hidden = !making;
+  newSpaceName.required = making;
+  if (making) newSpaceName.focus();
+  renderMemberPicker();
+}
+/** The Workspace the task will go to: the chosen list's, or the chosen Space's for a new list. */
+function chosenTeamId() {
+  if (target.value === NEW_LIST) return newSpaceTeam() || spacesFor().find(s => s.id === newListSpace.value)?.teamId;
+  return (app.workspace.clickupProjects || []).find(p => p.id === target.value)?.teamId;
+}
+
+/** ClickUp members of the chosen project's Workspace, as tick boxes. */
+function renderMemberPicker() {
+  const teamId = chosenTeamId();
+  const people = teamId ? (app.workspace.clickupMembers || []).filter(m => String(m.teamId) === String(teamId)) : [];
+  membersWrap.hidden = !people.length;
+  membersBox.replaceChildren(...people.map(m => h('label', { class: 'member-option' },
+    h('input', { type: 'checkbox', value: String(m.id) }),
+    h('span', { text: m.username || m.email }))));
+}
+const pickedMembers = () => [...membersBox.querySelectorAll('input:checked')].map(i => Number(i.value));
+
 const syncFields = () => {
   localFields.hidden = target.value !== 'local';
   document.getElementById('new-task-project').required = target.value === 'local';
+  newListFields.hidden = target.value !== NEW_LIST;
+  newListName.required = target.value === NEW_LIST;
+  if (target.value === NEW_LIST) newListName.focus();
+  syncSpaceFields();
 };
 
 /** Tasks go to ClickUp when it is connected; "only in OmniDesk" stays available as a choice. */
@@ -168,8 +223,10 @@ function openTaskModal(prefill = {}) {
   const projects = app.accounts.clickup?.connected ? app.workspace.clickupProjects : [];
   target.replaceChildren(
     ...projects.map(p => h('option', { value: p.id, text: `ClickUp: ${p.space} / ${p.name}` })),
+    ...(teamsFor().length ? [h('option', { value: NEW_LIST, text: '+ New ClickUp list…' })] : []),
     h('option', { value: 'local', text: projects.length ? 'Only in OmniDesk (not sent to ClickUp)' : 'Only in OmniDesk (connect ClickUp to create it there)' }));
   form.reset();
+  fillSpaces();
   target.selectedIndex = 0;
   document.getElementById('new-task-title').value = prefill.title || '';
   document.getElementById('new-task-desc').value = prefill.description || '';
@@ -178,7 +235,18 @@ function openTaskModal(prefill = {}) {
   document.getElementById('new-task-title').focus();
 }
 target.addEventListener('change', syncFields);
+newListSpace.addEventListener('change', syncSpaceFields);
 document.getElementById('btn-new-task').addEventListener('click', () => openTaskModal());
+
+/** After a new list is made, points the open dialog at it, keeping what was typed. */
+function openTaskModalKeep(projectId) {
+  const picked = pickedMembers();
+  const project = app.workspace.clickupProjects.find(p => p.id === projectId);
+  target.insertBefore(h('option', { value: project.id, text: `ClickUp: ${project.space} / ${project.name}` }), target.querySelector(`option[value="${NEW_LIST}"]`));
+  target.value = project.id;
+  syncFields();
+  membersBox.querySelectorAll('input').forEach(i => { i.checked = picked.includes(Number(i.value)); });
+}
 
 function localTask(values) {
   const project = document.getElementById('new-task-project').value.trim();
@@ -205,7 +273,28 @@ form.addEventListener('submit', async event => {
   button.disabled = true;
   try {
     const isLocal = target.value === 'local';
-    const task = isLocal ? localTask(values) : (await app.invoke('clickup-create-task', { ...values, projectId: target.value })).task;
+    let projectId = target.value;
+    if (projectId === NEW_LIST && newSpaceTeam()) {
+      const teamId = newSpaceTeam();
+      const { space } = await app.invoke('clickup-create-space', { teamId, name: newSpaceName.value });
+      const team = teamsFor().find(t => String(t.id) === String(teamId));
+      app.workspace.clickupSpaces = [...(app.workspace.clickupSpaces || []), { ...space, workspace: team?.name || '' }];
+      // The Space exists now: a retry uses it instead of making a second one.
+      fillSpaces(space.id);
+      syncSpaceFields();
+      toast(`Space "${space.name}" created in ClickUp`, 'success');
+    }
+    if (projectId === NEW_LIST) {
+      const { project } = await app.invoke('clickup-create-list', { spaceId: newListSpace.value, name: newListName.value });
+      const space = spacesFor().find(s => s.id === newListSpace.value);
+      Object.assign(project, { teamId: space?.teamId || project.teamId, space: space?.name || project.space, workspace: space?.workspace || '' });
+      app.workspace.clickupProjects = [...(app.workspace.clickupProjects || []), project];
+      projectId = project.id;
+      // The list exists now: a failed task below must not make a second list on retry.
+      openTaskModalKeep(project.id);
+      toast(`List "${project.name}" created in ClickUp`, 'success');
+    }
+    const task = isLocal ? localTask(values) : (await app.invoke('clickup-create-task', { ...values, projectId, assignees: pickedMembers() })).task;
     app.workspace.clickupTasks.unshift(task);
     app.expandedIds.add(task.id);
     app.addNotification('clickup', `New task: ${task.title}`, isLocal ? `${task.project} (only in OmniDesk)` : `Created in ClickUp: ${task.project}`);
@@ -219,6 +308,57 @@ form.addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+// ---------------------------------------------------------------- join a task
+// Joining makes you an assignee. A task you cannot open turns the dialog into a join request.
+const joinForm = document.getElementById('join-task-form');
+const joinSubmit = document.getElementById('join-task-submit');
+let requestFor = null; // { taskId, teamId }
+function setRequestMode(info) {
+  requestFor = info ? { taskId: info.taskId, teamId: info.teamId } : null;
+  document.getElementById('join-task-request').hidden = !requestFor;
+  document.getElementById('join-task-reason').textContent = info ? `${info.reason} You can ask to be added: anyone in OmniDesk who can open the task sees your request on their ClickUp page.` : '';
+  joinSubmit.textContent = requestFor ? 'Send join request' : 'Join task';
+}
+document.getElementById('join-task-ref').addEventListener('input', () => setRequestMode(null));
+
+document.getElementById('btn-join-task').addEventListener('click', () => {
+  if (!app.accounts.clickup?.connected) { toast('Connect ClickUp in Settings first.', 'error'); return; }
+  joinForm.reset();
+  setRequestMode(null);
+  document.getElementById('join-task-modal').hidden = false;
+  document.getElementById('join-task-ref').focus();
+});
+
+joinForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  joinSubmit.disabled = true;
+  try {
+    if (requestFor) {
+      if (await joinRequests.send('clickup', { ...requestFor, note: document.getElementById('join-task-note').value })) {
+        document.getElementById('join-task-modal').hidden = true;
+      }
+      return;
+    }
+    const result = await app.invoke('clickup-join-task', { task: document.getElementById('join-task-ref').value.trim() });
+    if (result.canRequest) { setRequestMode(result.canRequest); document.getElementById('join-task-note').focus(); return; }
+    const w = app.workspace;
+    const index = w.clickupTasks.findIndex(t => t.id === result.task.id);
+    if (index >= 0) w.clickupTasks[index] = { ...w.clickupTasks[index], ...result.task };
+    else w.clickupTasks.unshift(result.task);
+    if (!result.already) app.addNotification('clickup', `Joined task: ${result.task.title}`, result.task.project);
+    toast(result.already ? `You are already on "${result.task.title}"` : `You joined "${result.task.title}"`, 'success');
+    document.getElementById('join-task-modal').hidden = true;
+    app.saveWorkspace();
+    app.renderAll();
+    window.omniViews?.openTaskDetail?.(result.task.id);
+  } catch (error) {
+    app.reportError(error, 'Could not join the task');
+  } finally {
+    joinSubmit.disabled = false;
+  }
+});
+document.getElementById('btn-clickup-requests-refresh').addEventListener('click', () => joinRequests.refresh('clickup', true));
 
 module.exports = { render: renderClickUp, openTaskModal };
 });

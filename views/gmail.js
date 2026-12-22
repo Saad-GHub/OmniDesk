@@ -95,16 +95,65 @@ function composeEmail({ to = '', subject = '', body = '', replyTo = null } = {})
   else toInput.focus();
 }
 
+const sizeText = bytes => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`);
+const scopeHelp = 'Gmail needs the "gmail.modify" permission for this. Add it to your Google app, then disconnect and connect Gmail again in Settings.';
+
+/** Read, unread, archive and so on. Returns true when Gmail made the change. */
+async function changeLabels(email, action, { quiet = false } = {}) {
+  try {
+    const res = await omni().invoke('gmail-modify', { messageId: email.id, action });
+    if (res.missingScope) { if (!quiet) toast(scopeHelp, 'error'); return false; }
+    email.labels = res.labels;
+    email.unread = res.labels.includes('UNREAD');
+    return true;
+  } catch (err) {
+    if (!quiet) toast(friendlyError(err), 'error');
+    return false;
+  }
+}
+
+function attachmentList(email, files) {
+  if (!files?.length) return null;
+  return h('div', { class: 'email-attachments' },
+    h('h4', { class: 'td-section-title', text: `Attachments (${files.length})` }),
+    ...files.map(file => {
+      const save = h('button', { type: 'button', class: 'btn-secondary btn-sm', text: 'Save' });
+      save.addEventListener('click', async () => {
+        save.disabled = true;
+        try {
+          const res = await omni().invoke('gmail-attachment-save', { messageId: email.id, attachmentId: file.attachmentId, filename: file.filename });
+          if (res.saved) toast(`Saved ${res.name}`, 'success');
+        } catch (err) { toast(friendlyError(err), 'error'); } finally { save.disabled = false; }
+      });
+      return h('div', { class: 'sub-row attachment-row' }, icon('paperclip', 'mini-icon'),
+        h('div', { class: 'sub-row-info' }, h('strong', { text: file.filename }), h('small', { text: [file.mimeType, sizeText(file.size)].filter(Boolean).join(' · ') })),
+        save);
+    }));
+}
+
 async function readEmail(email) {
   const body = h('div', { class: 'email-body' }, skeleton(3, 'Loading email…'));
+  const files = h('div');
   let message = null;
-  const dialog = openDialog(email.subject, [h('p', { class: 'modal-sub', text: `${email.from} · ${new Date(email.date).toLocaleString()}` }), body], [
+  const inInbox = (email.labels || []).includes('INBOX');
+  const dialog = openDialog(email.subject, [h('p', { class: 'modal-sub', text: `${email.from} · ${new Date(email.date).toLocaleString()}` }), body, files], [
     { label: 'Open in Gmail', run: () => openExternal(gmailUrl(email.threadId || email.id)) },
+    { label: 'Mark unread', run: async () => { if (await changeLabels(email, 'unread')) { dialog.close(); render(); } } },
+    { label: inInbox ? 'Archive' : 'Move to inbox', run: async () => {
+      if (!(await changeLabels(email, inInbox ? 'archive' : 'inbox'))) return;
+      toast(inInbox ? 'Archived' : 'Moved to the inbox', 'success');
+      if (inInbox && /in:inbox/.test(query)) emails = emails.filter(e => e.id !== email.id);
+      dialog.close();
+      render();
+    } },
     { label: 'Reply', primary: true, run: () => { if (message) { dialog.close(); composeEmail({ replyTo: message }); } } }
   ], { wide: true });
   try {
     message = await omni().invoke('gmail-read', { messageId: email.id });
     body.replaceChildren(message.text || 'This email has no text. Open it in Gmail to see it.');
+    const list = attachmentList(email, message.attachments);
+    if (list) files.replaceChildren(list);
+    if (email.unread && (await changeLabels(email, 'read', { quiet: true }))) render();
   } catch (err) { body.replaceChildren(empty(friendlyError(err))); }
 }
 

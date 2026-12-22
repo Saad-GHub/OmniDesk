@@ -3,7 +3,7 @@ omniDefine('accounts', function (module, require) {
 const app = require('./app');
 const sync = require('./sync');
 const profile = require('./profile');
-const { h, empty } = require('./shared');
+const { h, empty, confirmDialog, openExternal } = require('./shared');
 
 const feedback = document.getElementById('account-feedback');
 const inbox = document.getElementById('gmail-inbox');
@@ -79,11 +79,14 @@ sync.register('gmail', async () => {
 });
 
 async function disconnect(provider) {
-  await app.invoke('disconnect-account', provider);
+  const result = await app.invoke('disconnect-account', provider);
   const w = app.workspace;
   if (provider === 'clickup') {
     w.clickupTasks = w.clickupTasks.filter(t => t.source !== 'clickup-live');
     w.clickupProjects = [];
+    w.clickupMembers = [];
+    w.clickupSpaces = [];
+    w.clickupTeams = [];
   }
   if (provider === 'slack') {
     w.slackWorkspace = null;
@@ -92,7 +95,19 @@ async function disconnect(provider) {
   }
   app.saveWorkspace();
   await load();
-  setFeedback(`${label(provider)} disconnected from this device. You can also revoke OmniDesk in that provider's security settings.`);
+  if (result?.revoked) {
+    setFeedback(`${label(provider)} disconnected. Its access was also cancelled at ${label(provider)}.`);
+    return;
+  }
+  setFeedback(`${label(provider)} disconnected from this device. ${label(provider)} still lists OmniDesk until you remove it there.`);
+  if (result?.removeAt) {
+    const open = await confirmDialog({
+      title: `Remove OmniDesk in ${label(provider)}?`,
+      message: `${label(provider)} has no way for OmniDesk to cancel its own access, so it stays allowed there. Open ${label(provider)}'s settings to remove OmniDesk from your authorized apps.`,
+      confirmText: `Open ${label(provider)} settings`
+    });
+    if (open) openExternal(result.removeAt);
+  }
 }
 
 async function connect(provider) {
