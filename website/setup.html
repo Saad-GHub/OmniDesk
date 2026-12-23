@@ -70,20 +70,20 @@
       <h2>Create the database</h2>
       <p>In Management Studio press <b>New Query</b>, paste this and press <b>Execute</b>.</p>
       <pre data-copy><code>CREATE DATABASE OmniDeskDB;</code></pre>
-      <p>That is all. OmniDesk creates its three tables the first time it connects, and adds anything new after an update.</p>
+      <p>That is all. OmniDesk creates its tables the first time it connects, and adds anything new after an update.</p>
     </section>
 
     <section data-step="4" id="login">
       <h2>Make a login for OmniDesk</h2>
       <p>This login can open only OmniDeskDB. Use it instead of <code>sa</code>, which controls the whole server. Put your own password in the second line before you run it.</p>
       <pre data-copy><code>USE master;
-CREATE LOGIN omnidesk WITH PASSWORD = 'your-password-here';
+CREATE LOGIN omnidesk_app WITH PASSWORD = 'your-password-here';
 GO
 USE OmniDeskDB;
-CREATE USER omnidesk FOR LOGIN omnidesk;
-ALTER ROLE db_datareader ADD MEMBER omnidesk;
-ALTER ROLE db_datawriter ADD MEMBER omnidesk;
-ALTER ROLE db_ddladmin ADD MEMBER omnidesk;
+CREATE USER omnidesk_app FOR LOGIN omnidesk_app;
+ALTER ROLE db_datareader ADD MEMBER omnidesk_app;
+ALTER ROLE db_datawriter ADD MEMBER omnidesk_app;
+ALTER ROLE db_ddladmin ADD MEMBER omnidesk_app;
 GO</code></pre>
       <p>Keep the password somewhere safe. You need it in the next step.</p>
     </section>
@@ -102,7 +102,7 @@ GO</code></pre>
       <pre data-copy><code id="env">DB_SERVER=localhost
 DB_PORT=1433
 DB_NAME=OmniDeskDB
-DB_USER=omnidesk
+DB_USER=omnidesk_app
 DB_PASSWORD=</code></pre>
       <p>Keys for Gmail, LinkedIn, ClickUp and Slack go in the same file. The <a href="https://github.com/Saad-GHub/OmniDesk/blob/main/OAUTH_SETUP_GUIDE.md">app keys guide</a> shows where to get them, and you can add them later.</p>
     </section>
@@ -138,7 +138,7 @@ DB_PASSWORD=</code></pre>
       <h2>If it does not connect</h2>
       <div>
         <details open><summary>&ldquo;Cannot reach the OmniDesk database&rdquo; on the database computer</summary><p>Check three things in this order: SQL Server (SQLEXPRESS) says Running in Configuration Manager, TCP Port under IPAll is 1433, and you restarted the service after step 2.</p></details>
-        <details><summary>The port is open but it still cannot sign in</summary><p>Try the omnidesk login in Management Studio with SQL Server Authentication. If that fails too, the password is different or step 2 still has Windows Authentication only. If it works, compare the password with the one in your .env file.</p></details>
+        <details><summary>The port is open but it still cannot sign in</summary><p>Try the omnidesk_app login in Management Studio with SQL Server Authentication. If that fails too, the password is different or step 2 still has Windows Authentication only. If it works, compare the password with the one in your .env file.</p></details>
         <details><summary>It works here, but not on the other computers</summary><p>TcpTestSucceeded says False when the firewall rule is missing, the network is set to Public on the database computer, or the name is wrong. Try the IP address in place of the name.</p></details>
         <details><summary>I changed .env and nothing happened</summary><p>OmniDesk reads it only when it starts, so close it completely and open it again. Also check in File Explorer, with file extensions shown, that the file is called .env and not .env.txt.</p></details>
       </div>

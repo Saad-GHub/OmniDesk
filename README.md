@@ -22,7 +22,7 @@ OmniDesk is a Windows desktop workspace built with **Electron** that brings conn
 
 ## Install (for users)
 
-1. Install **Microsoft SQL Server** (Express is enough) and create the database with [`schema.sql`](schema.sql).
+1. Install **Microsoft SQL Server** (Express is enough) and run [`setup-db-user.sql`](setup-db-user.sql) in SSMS, after changing the password in it. It creates the `OmniDeskDB` database and a login for OmniDesk.
 2. Download **`OmniDesk-Setup-2.0.0.exe`** (the number is the version) from the [latest release](https://github.com/Saad-GHub/OmniDesk/releases/latest) and run it. Windows SmartScreen may warn because the installer is not code-signed: click **More info → Run anyway**.
 3. Put your settings file at `%APPDATA%\OmniDesk\.env` (start from [`.env.example`](.env.example)).
 4. Open OmniDesk. The **first account you create becomes the Admin**.
@@ -121,10 +121,10 @@ Declared in [`package.json`](package.json):
 | [`auth.js`](auth.js), [`validation.js`](validation.js), [`security.js`](security.js), [`totp.js`](totp.js) | Passwords, input rules, lockout and sessions, two-step codes |
 | [`mime.js`](mime.js), [`csv.js`](csv.js), [`candidate-store.js`](candidate-store.js), [`linkedin-email.js`](linkedin-email.js) | Email building and reading, CSV, candidate rows, LinkedIn alert emails |
 | [`motion.js`](motion.js), [`toast.js`](toast.js) | Animations (respect "Reduce motion") and messages |
-| [`schema.sql`](schema.sql) | Creates `OmniDeskDB` |
+| [`schema.sql`](schema.sql) | The tables of `OmniDeskDB`, for reference. You do not need to run it: OmniDesk creates its tables itself |
 | [`roles.js`](roles.js), [`team-store.js`](team-store.js) | Roles and permissions; shared team data in SQL Server |
 | [`docs/`](docs) | Setup manual (PDF) |
-| [`setup-db-user.sql`](setup-db-user.sql) | Creates `omnidesk_app`, a SQL login limited to `OmniDeskDB` |
+| [`setup-db-user.sql`](setup-db-user.sql) | Creates the `OmniDeskDB` database and `omnidesk_app`, a SQL login limited to it |
 | [`test/`](test), [`.github/workflows/`](.github/workflows) | Tests; GitHub runs them on every push and builds releases from tags |
 | [`website/`](website) | Download page (static, deployed separately) |
 | [`.env.example`](.env.example), [`OAUTH_SETUP_GUIDE.md`](OAUTH_SETUP_GUIDE.md) | Settings template and provider setup steps |
@@ -150,8 +150,7 @@ Declared in [`package.json`](package.json):
    ```
 
 3. Set up the database:
-   - Open [`schema.sql`](schema.sql) in SQL Server Management Studio (SSMS) and execute it to create `OmniDeskDB` and its tables.
-   - Run [`setup-db-user.sql`](setup-db-user.sql) (after changing the password in it) so OmniDesk does not need the `sa` login.
+   - Open [`setup-db-user.sql`](setup-db-user.sql) in SQL Server Management Studio (SSMS), change the password in it and execute it. It creates `OmniDeskDB` and the `omnidesk_app` login, so OmniDesk does not need `sa`. OmniDesk creates the tables itself when it first connects.
    - Set `DB_SERVER`, `DB_NAME`, `DB_USER` and `DB_PASSWORD` in `.env` (see [`.env.example`](.env.example)) to match your local SQL Server instance.
 4. Configure OAuth credentials (optional for local UI exploration, required for live provider sync):
    - Copy `.env.example` to `.env` and fill in credentials for the providers you have configured.
