@@ -220,6 +220,11 @@ if (menu) {
   addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
 }
 
-// The other screens load while nothing else is going on, so a tab shows at once.
-const warm = () => tabs.forEach(tab => { const img = new Image(); img.decoding = 'async'; img.src = `img/${tab.dataset.shot}.webp`; });
+// The other screens load and decode while nothing else is going on, so a tab shows at once.
+const warm = () => tabs.forEach(tab => {
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = `img/${tab.dataset.shot}.webp`;
+  img.decode().catch(() => {});
+});
 if ('requestIdleCallback' in window) requestIdleCallback(warm, { timeout: 4000 }); else setTimeout(warm, 2500);

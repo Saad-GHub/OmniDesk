@@ -64,8 +64,8 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
 
 /* Small screens: the server stays in a strip at the top and the steps slide under it */
 @media (max-width: 820px) {
-  .setup-page { scroll-padding-top: calc(36vh + 16px); }
-  .setup-page .stage { position: sticky; inset: 0 auto auto; z-index: 2; height: 36vh; height: 36svh; padding-top: 62px; background: var(--paper); box-shadow: 0 18px 24px -22px rgb(4 40 58 / .7); }
+  .setup-page { scroll-padding-top: calc(26vh + 16px); }
+  .setup-page .stage { position: sticky; inset: 0 auto auto; z-index: 2; height: 26vh; height: 26svh; padding-top: 62px; background: var(--paper); box-shadow: 0 18px 24px -22px rgb(4 40 58 / .7); }
   .setup-page .stage-fallback { inset: auto; left: 50%; top: 74px; width: auto; height: calc(100% - 90px); transform: translateX(-50%); }
   .stage-tag { font-size: 13px; padding: 3px 9px; }
   .guide { padding-right: var(--pad); }
@@ -73,6 +73,9 @@ code { font-family: 'Cascadia Code', Consolas, ui-monospace, monospace; font-siz
   .guide .intro { min-height: 0; padding-top: 36px; }
   .code pre { padding: 62px 18px 18px; }
   .setup-page .help { z-index: 3; }
+}
+@media (max-width: 560px) {
+  .count { white-space: nowrap; font-size: 14px; }
 }
 .guide .pdf-note { margin-top: 18px; font-size: 15px; color: var(--ink-soft); }
 .guide .pdf-note a { color: var(--blue-deep); text-underline-offset: 3px; }

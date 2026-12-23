@@ -18,9 +18,14 @@ for (const block of document.querySelectorAll('pre[data-copy]')) {
       button.textContent = 'Copied';
       button.classList.add('ok');
     } catch {
-      // No permission: select the text, so Ctrl+C does it.
+      // No clipboard API permission: select the text and try execCommand, else prompt Ctrl+C.
       getSelection().selectAllChildren(block);
-      button.textContent = 'Ctrl+C';
+      if (document.execCommand?.('copy')) {
+        button.textContent = 'Copied';
+        button.classList.add('ok');
+      } else {
+        button.textContent = 'Ctrl+C';
+      }
     }
     clearTimeout(timer);
     timer = setTimeout(() => { button.textContent = 'Copy'; button.classList.remove('ok'); }, 1800);
@@ -60,6 +65,22 @@ for (const section of sections) {
     if (box.checked) done.add(section.id); else done.delete(section.id);
     try { localStorage.setItem(STORE, JSON.stringify([...done])); } catch { /* still counts until the page closes */ }
     showCount();
+
+// ---------------------------------------------------------------- menu on small windows
+const menu = document.querySelector('.menu');
+if (menu) {
+  menu.addEventListener('click', event => { if (event.target.closest('a')) menu.open = false; });
+  document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+}
   });
 }
 showCount();
+
+// ---------------------------------------------------------------- menu on small windows
+const menu = document.querySelector('.menu');
+if (menu) {
+  menu.addEventListener('click', event => { if (event.target.closest('a')) menu.open = false; });
+  document.addEventListener('click', event => { if (menu.open && !menu.contains(event.target)) menu.open = false; });
+  addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+}
